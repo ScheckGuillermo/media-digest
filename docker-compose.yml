@@ -1,0 +1,28 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: mediadigest
+      POSTGRES_PASSWORD: mediadigest
+      POSTGRES_DB: mediadigest
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  app:
+    build: .
+    ports:
+      - '3000:3000'
+    environment:
+      DATABASE_URL: postgresql://mediadigest:mediadigest@db:5432/mediadigest
+      STORAGE_PATH: /app/uploads
+      PORT: '3000'
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      - db
+
+volumes:
+  pgdata:
+  uploads:

@@ -1,0 +1,66 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Media {
+  id           String      @id @default(uuid())
+  filename     String
+  originalName String
+  mimeType     String
+  size         Int
+  status       MediaStatus @default(PENDING)
+  storagePath  String?
+
+  transcription Transcription?
+  summary       Summary?
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  metadata     Json?
+  errorMessage String?
+  retryCount   Int      @default(0)
+}
+
+model Transcription {
+  id       String @id @default(uuid())
+  mediaId  String @unique
+  media    Media  @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+
+  text     String
+  language String?
+  duration Float?
+  segments Json?
+  provider String @default("whisper")
+
+  createdAt DateTime @default(now())
+}
+
+model Summary {
+  id            String @id @default(uuid())
+  mediaId       String @unique
+  media         Media  @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+
+  text          String
+  type          String   @default("general")
+  actionItems   Json?
+  keyPoints     Json?
+  provider      String   @default("claude")
+  promptVersion String?
+
+  createdAt     DateTime @default(now())
+}
+
+enum MediaStatus {
+  PENDING
+  UPLOADING
+  TRANSCRIBING
+  SUMMARIZING
+  COMPLETED
+  FAILED
+}
