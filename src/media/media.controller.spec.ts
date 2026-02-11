@@ -2,6 +2,7 @@ import { Test } from '@nestjs/testing';
 import { NotFoundException } from '@nestjs/common';
 import { MediaController } from './media.controller';
 import { MediaService } from './media.service';
+import { CreateMediaDto } from './dto/create-media.dto';
 
 describe('MediaController', () => {
   let controller: MediaController;
@@ -27,7 +28,7 @@ describe('MediaController', () => {
     const dto = { filename: 'a.mp3', originalName: 'a.mp3', mimeType: 'audio/mpeg', size: 100 };
     service.create.mockResolvedValue({ id: '1', ...dto });
 
-    const result = await controller.create(dto as any);
+    const result = await controller.create(dto as CreateMediaDto);
 
     expect(service.create).toHaveBeenCalledWith(dto);
     expect(result).toEqual({ id: '1', ...dto });
