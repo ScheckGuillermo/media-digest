@@ -1,0 +1,120 @@
+import { Test } from '@nestjs/testing';
+import { MediaService } from './media.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { CreateMediaDto } from './dto/create-media.dto';
+
+describe('MediaService', () => {
+  let service: MediaService;
+  let prisma: { media: Record<string, jest.Mock> };
+
+  beforeEach(async () => {
+    prisma = {
+      media: {
+        create: jest.fn(),
+        findMany: jest.fn(),
+        count: jest.fn(),
+        findUnique: jest.fn(),
+        delete: jest.fn(),
+      },
+    };
+
+    const module = await Test.createTestingModule({
+      providers: [
+        MediaService,
+        { provide: PrismaService, useValue: prisma },
+      ],
+    }).compile();
+
+    service = module.get(MediaService);
+  });
+
+  describe('create', () => {
+    it('should pass DTO to prisma.media.create', async () => {
+      const dto: CreateMediaDto = {
+        filename: 'test.mp3',
+        originalName: 'test.mp3',
+        mimeType: 'audio/mpeg',
+        size: 1024,
+      };
+      const expected = { id: '1', ...dto };
+      prisma.media.create.mockResolvedValue(expected);
+
+      const result = await service.create(dto);
+
+      expect(prisma.media.create).toHaveBeenCalledWith({ data: dto });
+      expect(result).toEqual(expected);
+    });
+  });
+
+  describe('findAll', () => {
+    beforeEach(() => {
+      prisma.media.findMany.mockResolvedValue([]);
+      prisma.media.count.mockResolvedValue(0);
+    });
+
+    it('should use defaults (skip:0, take:20) when no params', async () => {
+      await service.findAll({});
+
+      expect(prisma.media.findMany).toHaveBeenCalledWith({
+        where: {},
+        skip: 0,
+        take: 20,
+        orderBy: { createdAt: 'desc' },
+      });
+    });
+
+    it('should respect custom skip and take', async () => {
+      await service.findAll({ skip: 10, take: 5 });
+
+      expect(prisma.media.findMany).toHaveBeenCalledWith({
+        where: {},
+        skip: 10,
+        take: 5,
+        orderBy: { createdAt: 'desc' },
+      });
+    });
+
+    it('should filter by status when provided', async () => {
+      await service.findAll({ status: 'PENDING' });
+
+      expect(prisma.media.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { status: 'PENDING' } }),
+      );
+      expect(prisma.media.count).toHaveBeenCalledWith({
+        where: { status: 'PENDING' },
+      });
+    });
+
+    it('should return { data, total }', async () => {
+      prisma.media.findMany.mockResolvedValue([{ id: '1' }]);
+      prisma.media.count.mockResolvedValue(1);
+
+      const result = await service.findAll({});
+
+      expect(result).toEqual({ data: [{ id: '1' }], total: 1 });
+    });
+  });
+
+  describe('findOne', () => {
+    it('should include transcription and summary', async () => {
+      prisma.media.findUnique.mockResolvedValue({ id: '1' });
+
+      await service.findOne('1');
+
+      expect(prisma.media.findUnique).toHaveBeenCalledWith({
+        where: { id: '1' },
+        include: { transcription: true, summary: true },
+      });
+    });
+  });
+
+  describe('remove', () => {
+    it('should call delete with the correct id', async () => {
+      prisma.media.delete.mockResolvedValue({});
+
+      await service.remove('1');
+
+      expect(prisma.media.delete).toHaveBeenCalledWith({ where: { id: '1' } });
+    });
+  });
+});
