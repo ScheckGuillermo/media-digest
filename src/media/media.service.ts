@@ -44,20 +44,16 @@ export class MediaService {
   }
 
   async remove(id: string): Promise<void> {
-    // Fetch the media record to get the storage path
     const media = await this.prisma.media.findUnique({ where: { id } });
 
-    // If media doesn't exist, nothing to do
     if (!media) {
       return;
     }
 
-    // Delete physical file first if it exists
     if (media.storagePath) {
       try {
         await this.storage.delete(media.storagePath);
       } catch (error) {
-        // Log warning if file doesn't exist or deletion fails, but don't throw
         const errorMessage =
           error instanceof Error ? error.message : String(error);
         this.logger.warn(
@@ -66,7 +62,6 @@ export class MediaService {
       }
     }
 
-    // Delete from database
     await this.prisma.media.delete({ where: { id } });
   }
 }
