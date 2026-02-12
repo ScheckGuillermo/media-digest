@@ -3,6 +3,7 @@ import { MediaService } from './media.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { CreateMediaDto } from './dto/create-media.dto';
+import { NotFoundException } from '@nestjs/common';
 
 describe('MediaService', () => {
   let service: MediaService;
@@ -125,11 +126,10 @@ describe('MediaService', () => {
       expect(prisma.media.delete).toHaveBeenCalledWith({ where: { id: '1' } });
     });
 
-    it('should return early if media does not exist', async () => {
+    it('should throw NotFoundException if media does not exist', async () => {
       prisma.media.findUnique.mockResolvedValue(null);
 
-      await service.remove('1');
-
+      await expect(service.remove('1')).rejects.toThrow(NotFoundException);
       expect(prisma.media.delete).not.toHaveBeenCalled();
       expect(storage.delete).not.toHaveBeenCalled();
     });
@@ -176,6 +176,25 @@ describe('MediaService', () => {
         'Failed to delete file at uploads/file.mp3: File not found',
       );
       expect(prisma.media.delete).toHaveBeenCalled();
+    });
+
+    it('should delete file before database record', async () => {
+      const callOrder: string[] = [];
+      prisma.media.findUnique.mockResolvedValue({
+        id: '1',
+        storagePath: 'uploads/file.mp3',
+      });
+      storage.delete.mockImplementation(async () => {
+        callOrder.push('storage');
+      });
+      prisma.media.delete.mockImplementation(async () => {
+        callOrder.push('db');
+        return {};
+      });
+
+      await service.remove('1');
+
+      expect(callOrder).toEqual(['storage', 'db']);
     });
   });
 });

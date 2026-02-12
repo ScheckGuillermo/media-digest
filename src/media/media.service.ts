@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { CreateMediaDto } from './dto/create-media.dto';
@@ -47,7 +47,7 @@ export class MediaService {
     const media = await this.prisma.media.findUnique({ where: { id } });
 
     if (!media) {
-      return;
+      throw new NotFoundException(`Media ${id} not found`);
     }
 
     if (media.storagePath) {
