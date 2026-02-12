@@ -52,10 +52,7 @@ export class MediaService {
       return;
     }
 
-    // Delete from database
-    await this.prisma.media.delete({ where: { id } });
-
-    // Delete physical file if it exists
+    // Delete physical file first if it exists
     if (media.storagePath) {
       try {
         await this.storage.delete(media.storagePath);
@@ -68,5 +65,8 @@ export class MediaService {
         );
       }
     }
+
+    // Delete from database
+    await this.prisma.media.delete({ where: { id } });
   }
 }
