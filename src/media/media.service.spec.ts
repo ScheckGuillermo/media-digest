@@ -1,11 +1,13 @@
 import { Test } from '@nestjs/testing';
 import { MediaService } from './media.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { StorageService } from '../storage/storage.service';
 import { CreateMediaDto } from './dto/create-media.dto';
 
 describe('MediaService', () => {
   let service: MediaService;
   let prisma: { media: Record<string, jest.Mock> };
+  let storage: { delete: jest.Mock };
 
   beforeEach(async () => {
     prisma = {
@@ -18,10 +20,15 @@ describe('MediaService', () => {
       },
     };
 
+    storage = {
+      delete: jest.fn(),
+    };
+
     const module = await Test.createTestingModule({
       providers: [
         MediaService,
         { provide: PrismaService, useValue: prisma },
+        { provide: StorageService, useValue: storage },
       ],
     }).compile();
 
@@ -110,11 +117,56 @@ describe('MediaService', () => {
 
   describe('remove', () => {
     it('should call delete with the correct id', async () => {
+      prisma.media.findUnique.mockResolvedValue({ id: '1', storagePath: null });
       prisma.media.delete.mockResolvedValue({});
 
       await service.remove('1');
 
       expect(prisma.media.delete).toHaveBeenCalledWith({ where: { id: '1' } });
+    });
+
+    it('should delete the physical file if storagePath exists', async () => {
+      prisma.media.findUnique.mockResolvedValue({
+        id: '1',
+        storagePath: 'uploads/file.mp3',
+      });
+      prisma.media.delete.mockResolvedValue({});
+      storage.delete.mockResolvedValue(undefined);
+
+      await service.remove('1');
+
+      expect(storage.delete).toHaveBeenCalledWith('uploads/file.mp3');
+    });
+
+    it('should not call storage.delete if storagePath is null', async () => {
+      prisma.media.findUnique.mockResolvedValue({
+        id: '1',
+        storagePath: null,
+      });
+      prisma.media.delete.mockResolvedValue({});
+
+      await service.remove('1');
+
+      expect(storage.delete).not.toHaveBeenCalled();
+    });
+
+    it('should log warning and continue if file deletion fails', async () => {
+      prisma.media.findUnique.mockResolvedValue({
+        id: '1',
+        storagePath: 'uploads/file.mp3',
+      });
+      prisma.media.delete.mockResolvedValue({});
+      storage.delete.mockRejectedValue(new Error('File not found'));
+
+      const loggerSpy = jest.spyOn(service['logger'], 'warn');
+
+      await service.remove('1');
+
+      expect(storage.delete).toHaveBeenCalledWith('uploads/file.mp3');
+      expect(loggerSpy).toHaveBeenCalledWith(
+        'Failed to delete file at uploads/file.mp3: File not found',
+      );
+      expect(prisma.media.delete).toHaveBeenCalled();
     });
   });
 });

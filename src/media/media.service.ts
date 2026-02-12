@@ -1,11 +1,17 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { StorageService } from '../storage/storage.service';
 import { CreateMediaDto } from './dto/create-media.dto';
 import { Media } from '@prisma/client';
 
 @Injectable()
 export class MediaService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(MediaService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: StorageService,
+  ) {}
 
   async create(dto: CreateMediaDto): Promise<Media> {
     // TODO: implement create with file upload
@@ -38,7 +44,24 @@ export class MediaService {
   }
 
   async remove(id: string): Promise<void> {
-    // TODO: also delete stored file via StorageService
+    // Fetch the media record to get the storage path
+    const media = await this.prisma.media.findUnique({ where: { id } });
+
+    // Delete from database
     await this.prisma.media.delete({ where: { id } });
+
+    // Delete physical file if it exists
+    if (media?.storagePath) {
+      try {
+        await this.storage.delete(media.storagePath);
+      } catch (error) {
+        // Log warning if file doesn't exist or deletion fails, but don't throw
+        const errorMessage =
+          error instanceof Error ? error.message : String(error);
+        this.logger.warn(
+          `Failed to delete file at ${media.storagePath}: ${errorMessage}`,
+        );
+      }
+    }
   }
 }
