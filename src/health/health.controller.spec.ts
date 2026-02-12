@@ -1,3 +1,4 @@
+import { HttpStatus } from '@nestjs/common';
 import { Response } from 'express';
 import { HealthController } from './health.controller';
 import { PrismaService } from '../prisma/prisma.service';
@@ -18,6 +19,7 @@ describe('HealthController', () => {
 
     expect(result.status).toBe('ok');
     expect(result.db).toBe('ok');
+    expect(prisma.$queryRaw).toHaveBeenCalled();
     expect(res.status).not.toHaveBeenCalled();
   });
 
@@ -28,7 +30,8 @@ describe('HealthController', () => {
 
     expect(result.status).toBe('error');
     expect(result.db).toBe('error');
-    expect(res.status).toHaveBeenCalledWith(503);
+    expect(prisma.$queryRaw).toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(HttpStatus.SERVICE_UNAVAILABLE);
   });
 
   it('should return a valid ISO timestamp', async () => {
