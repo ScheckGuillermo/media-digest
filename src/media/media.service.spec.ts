@@ -125,6 +125,15 @@ describe('MediaService', () => {
       expect(prisma.media.delete).toHaveBeenCalledWith({ where: { id: '1' } });
     });
 
+    it('should return early if media does not exist', async () => {
+      prisma.media.findUnique.mockResolvedValue(null);
+
+      await service.remove('1');
+
+      expect(prisma.media.delete).not.toHaveBeenCalled();
+      expect(storage.delete).not.toHaveBeenCalled();
+    });
+
     it('should delete the physical file if storagePath exists', async () => {
       prisma.media.findUnique.mockResolvedValue({
         id: '1',

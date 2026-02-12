@@ -47,11 +47,16 @@ export class MediaService {
     // Fetch the media record to get the storage path
     const media = await this.prisma.media.findUnique({ where: { id } });
 
+    // If media doesn't exist, nothing to do
+    if (!media) {
+      return;
+    }
+
     // Delete from database
     await this.prisma.media.delete({ where: { id } });
 
     // Delete physical file if it exists
-    if (media?.storagePath) {
+    if (media.storagePath) {
       try {
         await this.storage.delete(media.storagePath);
       } catch (error) {
