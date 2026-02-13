@@ -111,7 +111,6 @@ What's working:
 
 What's NOT implemented yet:
 - Actual file upload/storage
-- Whisper API integration
 - Claude API integration
 - Processing pipeline logic
 - Web UI
@@ -122,7 +121,7 @@ Track progress in GitHub Issues. Rough order:
 
 1. **LocalStorageProvider** - File operations (upload, download, delete)
 2. **Multer configuration** - Receive actual file uploads
-3. **WhisperProvider** - OpenAI transcription
+3. **OpenAiProvider** - OpenAI transcription
 4. **ClaudeProvider** - Anthropic summarization
 5. **ProcessingService** - Pipeline orchestration
 6. **Trigger pipeline** - Connect upload to processing

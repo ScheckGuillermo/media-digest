@@ -18,14 +18,10 @@ import {
 } from '../transcription-provider.interface';
 import { MIME_TO_EXTENSION, TRANSCRIPTION_MODELS } from './utils';
 
-
-
 @Injectable()
 export class OpenAiProvider implements TranscriptionProvider {
   private readonly logger = new Logger(OpenAiProvider.name);
   private readonly client: OpenAI;
-
-  private readonly responseFormat = 'verbose_json';
 
   constructor(private readonly configService: ConfigService) {
     const apiKey = this.configService.get<string>('openai.apiKey');
@@ -45,13 +41,18 @@ export class OpenAiProvider implements TranscriptionProvider {
       );
     }
 
-    const model = this.configService.get<string>('openai.transcriptionModel') as string;
-    const maxUploadBytes = TRANSCRIPTION_MODELS[model]?.maxUploadBytes;
-    
+    const model = this.configService.get<string>('openai.transcriptionModel');
+    const modelCapabilities = model ? TRANSCRIPTION_MODELS[model] : undefined;
 
-    if (audioBuffer.length > maxUploadBytes) {
+    if (!model || !modelCapabilities) {
       throw new BadRequestException(
-        `File size ${audioBuffer.length} bytes exceeds the OpenAI transcription upload limit of ${maxUploadBytes} bytes`,
+        `Unsupported or unconfigured transcription model: ${model ?? 'none'}. Supported: ${Object.keys(TRANSCRIPTION_MODELS).join(', ')}`,
+      );
+    }
+
+    if (audioBuffer.length > modelCapabilities.maxUploadBytes) {
+      throw new BadRequestException(
+        `File size ${audioBuffer.length} bytes exceeds the OpenAI transcription upload limit of ${modelCapabilities.maxUploadBytes} bytes`,
       );
     }
 
@@ -61,8 +62,8 @@ export class OpenAiProvider implements TranscriptionProvider {
     try {
       const response = await this.client.audio.transcriptions.create({
         file,
-        model: this.configService.get<string>('openai.transcriptionModel') as string,
-        response_format: this.responseFormat,
+        model,
+        response_format: 'verbose_json',
       });
 
       const result: TranscriptionResult = {

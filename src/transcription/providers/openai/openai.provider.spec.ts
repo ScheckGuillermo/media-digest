@@ -140,6 +140,16 @@ describe('OpenAiProvider', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
+    it('should throw BadRequestException when model is unsupported', async () => {
+      const unknownModelProvider = new OpenAiProvider(
+        createConfigService('sk-test-key', 'unknown-model'),
+      );
+
+      await expect(
+        unknownModelProvider.transcribe(validBuffer, validMimeType),
+      ).rejects.toThrow(BadRequestException);
+    });
+
     it('should throw BadRequestException when file exceeds 25 MB', async () => {
       const largeBuffer = Buffer.alloc(25 * 1024 * 1024 + 1);
 
