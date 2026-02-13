@@ -16,6 +16,7 @@ describe('configuration', () => {
     delete process.env.STORAGE_PATH;
     delete process.env.MAX_FILE_SIZE;
     delete process.env.ALLOWED_MIME_TYPES;
+    delete process.env.OPENAI_API_KEY;
 
     const config = configuration();
 
@@ -25,6 +26,7 @@ describe('configuration', () => {
     expect(config.upload.allowedMimeTypes).toEqual([
       'audio/mpeg', 'audio/wav', 'audio/ogg', 'audio/mp4', 'video/mp4', 'video/webm',
     ]);
+    expect(config.openai.apiKey).toBeUndefined();
   });
 
   it('should read PORT and STORAGE_PATH from env', () => {
@@ -35,6 +37,14 @@ describe('configuration', () => {
 
     expect(config.port).toBe(4000);
     expect(config.storage.path).toBe('/data/media');
+  });
+
+  it('should read OPENAI_API_KEY from env', () => {
+    process.env.OPENAI_API_KEY = 'sk-test-key';
+
+    const config = configuration();
+
+    expect(config.openai.apiKey).toBe('sk-test-key');
   });
 
   it('should parse ALLOWED_MIME_TYPES by commas', () => {
