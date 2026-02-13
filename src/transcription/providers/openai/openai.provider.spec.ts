@@ -140,14 +140,14 @@ describe('OpenAiProvider', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
-    it('should throw BadRequestException when model is unsupported', async () => {
+    it('should throw InternalServerErrorException when model is unsupported', async () => {
       const unknownModelProvider = new OpenAiProvider(
         createConfigService('sk-test-key', 'unknown-model'),
       );
 
       await expect(
         unknownModelProvider.transcribe(validBuffer, validMimeType),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(InternalServerErrorException);
     });
 
     it('should throw BadRequestException when file exceeds 25 MB', async () => {
