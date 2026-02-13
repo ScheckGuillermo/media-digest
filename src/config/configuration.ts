@@ -6,6 +6,11 @@ export default () => ({
   storage: {
     path: process.env.STORAGE_PATH || './uploads',
   },
+  openai: {
+    apiKey: process.env.OPENAI_API_KEY,
+    transcriptionModel: process.env.OPENAI_TRANSCRIPTION_MODEL || 'whisper-1',
+    responseFormat: 'verbose_json',
+  },
   upload: {
     maxFileSize: parseInt(process.env.MAX_FILE_SIZE || '104857600', 10),
     allowedMimeTypes: (
