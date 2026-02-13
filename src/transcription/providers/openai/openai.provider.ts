@@ -51,7 +51,7 @@ export class OpenAiProvider implements TranscriptionProvider {
 
     if (audioBuffer.length > maxUploadBytes) {
       throw new BadRequestException(
-        `File size ${audioBuffer.length} bytes exceeds Whisper API limit of ${maxUploadBytes} bytes (25 MB)`,
+        `File size ${audioBuffer.length} bytes exceeds the OpenAI transcription upload limit of ${maxUploadBytes} bytes`,
       );
     }
 
