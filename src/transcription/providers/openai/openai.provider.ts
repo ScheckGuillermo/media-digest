@@ -45,7 +45,7 @@ export class OpenAiProvider implements TranscriptionProvider {
     const modelCapabilities = model ? TRANSCRIPTION_MODELS[model] : undefined;
 
     if (!model || !modelCapabilities) {
-      throw new BadRequestException(
+      throw new InternalServerErrorException(
         `Unsupported or unconfigured transcription model: ${model ?? 'none'}. Supported: ${Object.keys(TRANSCRIPTION_MODELS).join(', ')}`,
       );
     }
