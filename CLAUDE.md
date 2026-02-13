@@ -46,7 +46,7 @@ src/
 
 ### Key Design Decisions
 
-1. **Provider Pattern**: Transcription and summarization use interfaces (`TranscriptionProvider`, `SummarizationProvider`) with concrete implementations (`WhisperProvider`, `ClaudeProvider`). This allows swapping implementations without changing business logic.
+1. **Provider Pattern**: Transcription and summarization use interfaces (`TranscriptionProvider`, `SummarizationProvider`) with concrete implementations (`OpenAiProvider`, `ClaudeProvider`). This allows swapping implementations without changing business logic.
 
 2. **Local-First**: All processing runs on the user's machine. No cloud storage, no external processing. Docker makes it portable.
 
