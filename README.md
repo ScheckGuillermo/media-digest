@@ -1,5 +1,7 @@
 # MediaDigest
 
+![CI](https://github.com/ScheckGuillermo/media-digest/actions/workflows/ci.yml/badge.svg)
+
 Local media transcription and summarization pipeline. Upload audio/video files, transcribe with Whisper, and summarize with Claude
 
 ## Setup
