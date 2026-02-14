@@ -1,29 +1,33 @@
 import { BadRequestException, InternalServerErrorException, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import {
+import OpenAI, {
   APIConnectionError,
   APIError,
   AuthenticationError,
   RateLimitError,
 } from 'openai';
 import { OpenAiProvider } from './openai.provider';
+import { OpenAiConfig } from './openai.config';
 
-// Mock the openai module
+// Mock toFile from openai
 const mockCreate = jest.fn();
 const mockToFile = jest.fn();
 
 jest.mock('openai', () => {
   const actual = jest.requireActual('openai');
-  const MockOpenAI = jest.fn().mockImplementation(() => ({
-    audio: { transcriptions: { create: mockCreate } },
-  }));
   return {
     ...actual,
     __esModule: true,
-    default: MockOpenAI,
+    default: actual.default,
     toFile: (...args: unknown[]) => mockToFile(...args),
   };
 });
+
+function createMockClient(): OpenAI {
+  return {
+    audio: { transcriptions: { create: mockCreate } },
+  } as unknown as OpenAI;
+}
 
 function createConfigService(
   apiKey?: string,
@@ -38,6 +42,10 @@ function createConfigService(
   } as unknown as ConfigService;
 }
 
+function createConfig(apiKey?: string, transcriptionModel = 'whisper-1'): OpenAiConfig {
+  return new OpenAiConfig(createConfigService(apiKey, transcriptionModel));
+}
+
 describe('OpenAiProvider', () => {
   let provider: OpenAiProvider;
 
@@ -45,17 +53,13 @@ describe('OpenAiProvider', () => {
     jest.clearAllMocks();
     jest.spyOn(Logger.prototype, 'error').mockImplementation();
     mockToFile.mockResolvedValue({ name: 'audio.mp3' });
-    provider = new OpenAiProvider(createConfigService('sk-test-key'));
+    provider = new OpenAiProvider(createMockClient(), createConfig('sk-test-key'));
   });
 
   describe('constructor', () => {
-    it('should throw if OPENAI_API_KEY is not configured', () => {
-      expect(() => new OpenAiProvider(createConfigService())).toThrow();
-    });
-
-    it('should succeed with a valid API key', () => {
+    it('should succeed with a valid client and config', () => {
       expect(
-        () => new OpenAiProvider(createConfigService('sk-test-key')),
+        () => new OpenAiProvider(createMockClient(), createConfig('sk-test-key')),
       ).not.toThrow();
     });
   });
@@ -140,14 +144,15 @@ describe('OpenAiProvider', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
-    it('should throw InternalServerErrorException when model is unsupported', async () => {
+    it('should throw when model is unsupported', async () => {
       const unknownModelProvider = new OpenAiProvider(
-        createConfigService('sk-test-key', 'unknown-model'),
+        createMockClient(),
+        createConfig('sk-test-key', 'unknown-model'),
       );
 
       await expect(
         unknownModelProvider.transcribe(validBuffer, validMimeType),
-      ).rejects.toThrow(InternalServerErrorException);
+      ).rejects.toThrow('Unsupported transcription model: unknown-model');
     });
 
     it('should throw BadRequestException when file exceeds 25 MB', async () => {

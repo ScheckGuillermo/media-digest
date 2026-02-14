@@ -1,10 +1,10 @@
 import {
   BadRequestException,
+  Inject,
   Injectable,
   InternalServerErrorException,
   Logger,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import OpenAI, {
   APIConnectionError,
   APIError,
@@ -16,20 +16,17 @@ import {
   TranscriptionProvider,
   TranscriptionResult,
 } from '../transcription-provider.interface';
-import { MIME_TO_EXTENSION, TRANSCRIPTION_MODELS } from './utils';
+import { MIME_TO_EXTENSION, OPENAI_CLIENT } from './utils';
+import { OpenAiConfig } from './openai.config';
 
 @Injectable()
 export class OpenAiProvider implements TranscriptionProvider {
   private readonly logger = new Logger(OpenAiProvider.name);
-  private readonly client: OpenAI;
 
-  constructor(private readonly configService: ConfigService) {
-    const apiKey = this.configService.get<string>('openai.apiKey');
-    if (!apiKey) {
-      throw new Error('OPENAI_API_KEY is not configured');
-    }
-    this.client = new OpenAI({ apiKey });
-  }
+  constructor(
+    @Inject(OPENAI_CLIENT) private readonly client: OpenAI,
+    private readonly openAiConfig: OpenAiConfig,
+  ) {}
 
   async transcribe(
     audioBuffer: Buffer,
@@ -41,18 +38,10 @@ export class OpenAiProvider implements TranscriptionProvider {
       );
     }
 
-    const model = this.configService.get<string>('openai.transcriptionModel');
-    const modelCapabilities = model ? TRANSCRIPTION_MODELS[model] : undefined;
-
-    if (!model || !modelCapabilities) {
-      throw new InternalServerErrorException(
-        `Unsupported or unconfigured transcription model: ${model ?? 'none'}. Supported: ${Object.keys(TRANSCRIPTION_MODELS).join(', ')}`,
-      );
-    }
-
-    if (audioBuffer.length > modelCapabilities.maxUploadBytes) {
+    const { maxUploadBytes } = this.openAiConfig.modelCapabilities;
+    if (audioBuffer.length > maxUploadBytes) {
       throw new BadRequestException(
-        `File size ${audioBuffer.length} bytes exceeds the OpenAI transcription upload limit of ${modelCapabilities.maxUploadBytes} bytes`,
+        `File size ${audioBuffer.length} bytes exceeds the upload limit of ${maxUploadBytes} bytes`,
       );
     }
 
@@ -60,27 +49,33 @@ export class OpenAiProvider implements TranscriptionProvider {
     const file = await toFile(audioBuffer, `audio.${extension}`);
 
     try {
-      const response = await this.client.audio.transcriptions.create({
-        file,
-        model,
-        response_format: 'verbose_json',
-      });
+      if (this.openAiConfig.modelCapabilities.responseFormat === 'verbose_json') {
+        const response = await this.client.audio.transcriptions.create({
+          file,
+          model: this.openAiConfig.model,
+          response_format: 'verbose_json',
+        });
 
-      const result: TranscriptionResult = {
-        text: response.text,
-        language: response.language,
-        duration: response.duration,
-      };
-
-      if (response.segments) {
-        result.segments = response.segments.map((s) => ({
-          start: s.start,
-          end: s.end,
-          text: s.text,
-        }));
+        return {
+          text: response.text,
+          language: response.language,
+          duration: response.duration,
+          segments: response.segments?.map((s) => ({
+            start: s.start,
+            end: s.end,
+            text: s.text,
+          })),
+        };
       }
 
-      return result;
+      // json format — only text available
+      const response = await this.client.audio.transcriptions.create({
+        file,
+        model: this.openAiConfig.model,
+        response_format: 'json',
+      });
+
+      return { text: response.text };
     } catch (error) {
       this.handleApiError(error);
     }
