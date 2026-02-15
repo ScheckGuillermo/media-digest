@@ -1,20 +1,61 @@
-import { Injectable, NotImplementedException } from '@nestjs/common';
-import { StorageProvider } from './storage-provider.interface';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { randomUUID } from 'crypto';
+import * as fs from 'fs/promises';
+import * as path from 'path';
+import { StorageProvider, STORAGE_PATH } from './storage-provider.interface';
 
 @Injectable()
 export class LocalStorageProvider implements StorageProvider {
-  async upload(_file: Buffer, _filename: string): Promise<string> {
-    // TODO: implement local file storage
-    throw new NotImplementedException('LocalStorageProvider.upload');
+  constructor(
+    @Inject(STORAGE_PATH) private readonly basePath: string,
+  ) {}
+
+  async upload(file: Buffer, filename: string): Promise<string> {
+    await fs.mkdir(this.basePath, { recursive: true });
+
+    const ext = path.extname(filename);
+    const uniqueFilename = `${randomUUID()}${ext}`;
+    const fullPath = path.join(this.basePath, uniqueFilename);
+
+    await fs.writeFile(fullPath, file);
+
+    return uniqueFilename;
   }
 
-  async download(_path: string): Promise<Buffer> {
-    // TODO: implement local file download
-    throw new NotImplementedException('LocalStorageProvider.download');
+  async download(relativePath: string): Promise<Buffer> {
+    this.validatePath(relativePath);
+    const fullPath = path.join(this.basePath, relativePath);
+
+    try {
+      return await fs.readFile(fullPath);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        throw new NotFoundException(`File not found: ${relativePath}`);
+      }
+      throw error;
+    }
   }
 
-  async delete(_path: string): Promise<void> {
-    // TODO: implement local file deletion
-    throw new NotImplementedException('LocalStorageProvider.delete');
+  async delete(relativePath: string): Promise<void> {
+    this.validatePath(relativePath);
+    const fullPath = path.join(this.basePath, relativePath);
+
+    try {
+      await fs.unlink(fullPath);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        throw new NotFoundException(`File not found: ${relativePath}`);
+      }
+      throw error;
+    }
+  }
+
+  private validatePath(relativePath: string): void {
+    if (path.isAbsolute(relativePath)) {
+      throw new Error('Absolute paths are not allowed');
+    }
+    if (relativePath.includes('..')) {
+      throw new Error('Path traversal is not allowed');
+    }
   }
 }
