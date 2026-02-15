@@ -5,20 +5,43 @@ import {
   Delete,
   Param,
   Query,
-  Body,
   NotFoundException,
+  UseInterceptors,
+  UploadedFile,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { MediaService } from './media.service';
-import { CreateMediaDto } from './dto/create-media.dto';
+import { StorageService } from '../storage/storage.service';
+import { FileValidationPipe } from './pipes/file-validation.pipe';
+import { CreateMediaInput } from './dto/create-media.input';
+import * as path from 'path';
 
 @Controller('media')
 export class MediaController {
-  constructor(private readonly mediaService: MediaService) {}
+  constructor(
+    private readonly mediaService: MediaService,
+    private readonly storageService: StorageService,
+  ) {}
 
   @Post()
-  async create(@Body() dto: CreateMediaDto) {
-    // TODO: replace with multer file upload handling
-    return this.mediaService.create(dto);
+  @UseInterceptors(FileInterceptor('file'))
+  async create(
+    @UploadedFile(FileValidationPipe) file: Express.Multer.File,
+  ) {
+    const storagePath = await this.storageService.upload(
+      file.buffer,
+      file.originalname,
+    );
+
+    const input: CreateMediaInput = {
+      filename: path.basename(storagePath),
+      originalName: file.originalname,
+      mimeType: file.mimetype,
+      size: file.size,
+      storagePath,
+    };
+
+    return this.mediaService.create(input);
   }
 
   @Get()

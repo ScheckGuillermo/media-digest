@@ -1,7 +1,7 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
-import { CreateMediaDto } from './dto/create-media.dto';
+import { CreateMediaInput } from './dto/create-media.input';
 import { Media } from '@prisma/client';
 
 @Injectable()
@@ -13,9 +13,8 @@ export class MediaService {
     private readonly storage: StorageService,
   ) {}
 
-  async create(dto: CreateMediaDto): Promise<Media> {
-    // TODO: implement create with file upload
-    return this.prisma.media.create({ data: dto });
+  async create(input: CreateMediaInput): Promise<Media> {
+    return this.prisma.media.create({ data: input });
   }
 
   async findAll(params: {

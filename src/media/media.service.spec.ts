@@ -2,7 +2,7 @@ import { Test } from '@nestjs/testing';
 import { MediaService } from './media.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
-import { CreateMediaDto } from './dto/create-media.dto';
+import { CreateMediaInput } from './dto/create-media.input';
 import { NotFoundException } from '@nestjs/common';
 
 describe('MediaService', () => {
@@ -37,19 +37,20 @@ describe('MediaService', () => {
   });
 
   describe('create', () => {
-    it('should pass DTO to prisma.media.create', async () => {
-      const dto: CreateMediaDto = {
-        filename: 'test.mp3',
+    it('should pass input to prisma.media.create', async () => {
+      const input: CreateMediaInput = {
+        filename: 'abc123-test.mp3',
         originalName: 'test.mp3',
         mimeType: 'audio/mpeg',
         size: 1024,
+        storagePath: 'uploads/abc123-test.mp3',
       };
-      const expected = { id: '1', ...dto };
+      const expected = { id: '1', ...input };
       prisma.media.create.mockResolvedValue(expected);
 
-      const result = await service.create(dto);
+      const result = await service.create(input);
 
-      expect(prisma.media.create).toHaveBeenCalledWith({ data: dto });
+      expect(prisma.media.create).toHaveBeenCalledWith({ data: input });
       expect(result).toEqual(expected);
     });
   });
