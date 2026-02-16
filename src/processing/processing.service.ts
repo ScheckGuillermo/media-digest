@@ -1,4 +1,11 @@
-import { Injectable, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  ConflictException,
+  InternalServerErrorException,
+} from '@nestjs/common';
+import { Media, MediaStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { TranscriptionService } from '../transcription/transcription.service';
 import { SummarizationService } from '../summarization/summarization.service';
@@ -16,15 +23,88 @@ export class ProcessingService {
   ) {}
 
   async processMedia(mediaId: string): Promise<void> {
-    // TODO: implement processing pipeline
-    // 1. Fetch media from DB
-    // 2. Download file from storage
-    // 3. Update status to TRANSCRIBING
-    // 4. Transcribe audio → save transcription
-    // 5. Update status to SUMMARIZING
-    // 6. Summarize text → save summary
-    // 7. Update status to COMPLETED
-    // On error: update status to FAILED, save errorMessage
-    this.logger.log(`Processing media ${mediaId} — not yet implemented`);
+    const media = await this.validateMedia(mediaId);
+
+    try {
+      const buffer = await this.storage.download(media.storagePath);
+
+      await this.updateStatus(mediaId, MediaStatus.TRANSCRIBING);
+
+      const result = await this.transcription.transcribe(
+        buffer,
+        media.mimeType,
+      );
+
+      await this.prisma.transcription.create({
+        data: {
+          mediaId,
+          text: result.text,
+          language: result.language,
+          duration: result.duration,
+          segments: result.segments ?? undefined,
+        },
+      });
+
+      await this.updateStatus(mediaId, MediaStatus.COMPLETED);
+      this.logger.log(`Successfully processed media ${mediaId}`);
+    } catch (error) {
+      await this.markAsFailed(mediaId, error);
+      throw error;
+    }
+  }
+
+  private async validateMedia(
+    mediaId: string,
+  ): Promise<Media & { storagePath: string }> {
+    const media = await this.prisma.media.findUnique({
+      where: { id: mediaId },
+    });
+
+    if (!media) {
+      throw new NotFoundException(`Media ${mediaId} not found`);
+    }
+
+    if (media.status !== MediaStatus.PENDING) {
+      throw new ConflictException(
+        `Media ${mediaId} is not in PENDING status (current: ${media.status})`,
+      );
+    }
+
+    if (!media.storagePath) {
+      await this.markAsFailed(mediaId, `Media ${mediaId} has no storage path`);
+      throw new InternalServerErrorException(
+        `Media ${mediaId} has no storage path`,
+      );
+    }
+
+    return media as Media & { storagePath: string };
+  }
+
+  private async updateStatus(
+    mediaId: string,
+    status: MediaStatus,
+  ): Promise<void> {
+    await this.prisma.media.update({
+      where: { id: mediaId },
+      data: { status },
+    });
+  }
+
+  private async markAsFailed(
+    mediaId: string,
+    error: unknown,
+  ): Promise<void> {
+    const errorMessage =
+      error instanceof Error ? error.message : String(error);
+    try {
+      await this.prisma.media.update({
+        where: { id: mediaId },
+        data: { status: MediaStatus.FAILED, errorMessage },
+      });
+    } catch (dbError) {
+      this.logger.error(
+        `Failed to update media ${mediaId} status to FAILED: ${dbError}`,
+      );
+    }
   }
 }
