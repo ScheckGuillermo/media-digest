@@ -54,6 +54,8 @@ src/
 
 4. **Simple Pipeline for MVP**: Synchronous processing (upload → transcribe → summarize). Async queues (Bull/BullMQ) planned for future.
 
+5. **Event-Driven Upload→Processing**: The media controller emits a `media.uploaded` event via `@nestjs/event-emitter`, and a listener in `ProcessingModule` triggers the pipeline. This decouples upload from processing. The plan is to replace `EventEmitter` with BullMQ queues when adding retry/concurrency support.
+
 ## Database Schema
 
 Three core models with relationships:
