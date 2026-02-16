@@ -1,14 +1,17 @@
 import { Test } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { NotFoundException } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { MediaController } from './media.controller';
 import { MediaService } from './media.service';
 import { StorageService } from '../storage/storage.service';
+import { MediaUploadedEvent } from './events/media-uploaded.event';
 
 describe('MediaController', () => {
   let controller: MediaController;
   let mediaService: Record<string, jest.Mock>;
   let storageService: Record<string, jest.Mock>;
+  let eventEmitter: Record<string, jest.Mock>;
 
   beforeEach(async () => {
     mediaService = {
@@ -20,6 +23,10 @@ describe('MediaController', () => {
 
     storageService = {
       upload: jest.fn(),
+    };
+
+    eventEmitter = {
+      emit: jest.fn(),
     };
 
     const configService = {
@@ -35,6 +42,7 @@ describe('MediaController', () => {
       providers: [
         { provide: MediaService, useValue: mediaService },
         { provide: StorageService, useValue: storageService },
+        { provide: EventEmitter2, useValue: eventEmitter },
         { provide: ConfigService, useValue: configService },
       ],
     }).compile();
@@ -67,6 +75,29 @@ describe('MediaController', () => {
       storagePath: 'uploads/abc123-recording.mp3',
     });
     expect(result).toEqual({ id: '1' });
+  });
+
+  it('create() should emit media.uploaded event after creation', async () => {
+    const file = {
+      originalname: 'recording.mp3',
+      mimetype: 'audio/mpeg',
+      size: 1024,
+      buffer: Buffer.from('audio-data'),
+    } as Express.Multer.File;
+
+    storageService.upload.mockResolvedValue('uploads/abc123-recording.mp3');
+    mediaService.create.mockResolvedValue({ id: 'media-1' });
+
+    await controller.create(file);
+
+    expect(eventEmitter.emit).toHaveBeenCalledWith(
+      'media.uploaded',
+      expect.any(MediaUploadedEvent),
+    );
+    expect(eventEmitter.emit).toHaveBeenCalledWith(
+      'media.uploaded',
+      expect.objectContaining({ mediaId: 'media-1' }),
+    );
   });
 
   it('findAll() should parse string params to integers', async () => {
