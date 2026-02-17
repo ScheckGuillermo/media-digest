@@ -1,5 +1,6 @@
 export interface TranscriptionResult {
   text: string;
+  provider: string;
   language?: string;
   duration?: number;
   segments?: Array<{ start: number; end: number; text: string }>;

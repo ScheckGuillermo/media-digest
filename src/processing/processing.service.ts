@@ -39,6 +39,7 @@ export class ProcessingService {
         data: {
           mediaId,
           text: result.text,
+          provider: result.provider,
           language: result.language,
           duration: result.duration,
           segments: result.segments ?? undefined,

@@ -58,6 +58,7 @@ export class OpenAiProvider implements TranscriptionProvider {
 
         return {
           text: response.text,
+          provider: 'openAi',
           language: response.language,
           duration: response.duration,
           segments: response.segments?.map((s) => ({
@@ -75,7 +76,7 @@ export class OpenAiProvider implements TranscriptionProvider {
         response_format: 'json',
       });
 
-      return { text: response.text };
+      return { text: response.text, provider: 'openAi' };
     } catch (error) {
       this.handleApiError(error);
     }

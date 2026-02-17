@@ -105,6 +105,7 @@ describe('OpenAiProvider', () => {
 
       expect(result).toEqual({
         text: 'Hello world',
+        provider: 'openAi',
         language: 'en',
         duration: 5.5,
         segments: [
@@ -132,6 +133,7 @@ describe('OpenAiProvider', () => {
 
       expect(result).toEqual({
         text: 'Hello world',
+        provider: 'openAi',
         language: 'en',
         duration: 5.5,
       });

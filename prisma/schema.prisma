@@ -36,7 +36,7 @@ model Transcription {
   language String?
   duration Float?
   segments Json?
-  provider String @default("whisper")
+  provider String @default("openAi")
 
   createdAt DateTime @default(now())
 }
