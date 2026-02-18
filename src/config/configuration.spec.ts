@@ -1,4 +1,5 @@
 import configuration from './configuration';
+import { version as pkgVersion } from '../../package.json';
 
 describe('configuration', () => {
   const originalEnv = process.env;
@@ -27,6 +28,14 @@ describe('configuration', () => {
       'audio/mpeg', 'audio/wav', 'audio/ogg', 'audio/mp4', 'video/mp4', 'video/webm',
     ]);
     expect(config.openai.apiKey).toBeUndefined();
+    expect(config.version).toBe(pkgVersion);
+  });
+
+  it('should return version from package.json', () => {
+    const config = configuration();
+
+    expect(config.version).toBe(pkgVersion);
+    expect(typeof config.version).toBe('string');
   });
 
   it('should read PORT and STORAGE_PATH from env', () => {
