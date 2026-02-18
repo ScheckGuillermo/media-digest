@@ -1,0 +1,73 @@
+schema: spec-driven
+
+context: |
+  ## Project: MediaDigest
+
+  Portfolio project that processes audio/video files locally: transcribes with
+  OpenAI Whisper and summarizes with Anthropic Claude. All processing runs
+  locally via Docker (local-first, no cloud storage).
+
+  ## Tech Stack
+
+  - Framework: NestJS 10
+  - Language: TypeScript (strict mode)
+  - Database: PostgreSQL 16
+  - ORM: Prisma
+  - Container: Docker + Docker Compose
+  - Runtime: Node.js 20+
+
+  ## Architecture
+
+  Modular NestJS structure organized by feature domain:
+  - storage/ — File storage (provider pattern)
+  - transcription/ — Whisper integration (provider pattern)
+  - summarization/ — Claude integration (provider pattern)
+  - processing/ — Pipeline orchestration (event-driven via @nestjs/event-emitter)
+  - media/ — REST API (controller, service, DTOs)
+  - prisma/ — Prisma client (global module)
+  - common/ — Filters, interceptors
+  - config/ — Environment configuration
+  - health/ — Health check endpoint
+
+  ## Key Design Decisions
+
+  - Provider Pattern: TranscriptionProvider and SummarizationProvider interfaces
+    with concrete implementations (OpenAiProvider, ClaudeProvider). New providers
+    implement existing interfaces — don't change the service layer.
+  - Event-Driven: media.uploaded event triggers the processing pipeline.
+    Planned migration from EventEmitter to BullMQ for retry/concurrency.
+  - Simple Pipeline for MVP: synchronous upload → transcribe → summarize.
+  - All endpoints prefixed with /api.
+  - Cascade deletes: deleting Media removes its Transcription and Summary.
+
+  ## Code Conventions
+
+  - Naming: kebab-case files, PascalCase classes, camelCase methods/variables
+  - Validation: class-validator decorators + global ValidationPipe (whitelist: true)
+  - Responses: wrapped in { data: ... } via TransformInterceptor
+  - Errors: standardized via HttpExceptionFilter (timestamp, path)
+  - Tests: Jest, *.spec.ts alongside source files, use NestJS Test.createTestingModule
+  - Constructor injection only (no property injection, no service locator)
+  - Use injection tokens for interface-based providers
+  - Handle async errors properly in services and controllers
+  - Avoid circular module dependencies
+  - Avoid N+1 queries — use Prisma includes/joins
+  - Use Prisma migrations for all schema changes
+
+  ## Constraints
+
+  - This is a portfolio piece — code quality and clean architecture over speed.
+  - Local-first: never suggest cloud services for storage or processing.
+  - Keep it simple: MVP first, no over-engineering.
+  - Solo developer: no complex PR workflows needed.
+
+rules:
+  proposal:
+    - Keep proposals concise and focused on the "why"
+    - Always include a "Non-goals" section
+    - Reference existing architecture decisions from CLAUDE.md when relevant
+  tasks:
+    - Each task should be a single, testable unit of work
+    - Follow the provider pattern — implement interfaces, don't modify services
+    - Include test expectations in task descriptions
+    - Reference specific files/modules that will be modified
