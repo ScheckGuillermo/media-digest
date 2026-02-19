@@ -46,6 +46,26 @@ export class ProcessingService {
         },
       });
 
+      await this.updateStatus(mediaId, MediaStatus.SUMMARIZING);
+
+      const summary = await this.summarization.summarize(result.text, {
+        type: 'general',
+        extractActionItems: true,
+        extractKeyPoints: true,
+      });
+
+      await this.prisma.summary.create({
+        data: {
+          mediaId,
+          text: summary.text,
+          type: 'general',
+          actionItems: summary.actionItems ?? [],
+          keyPoints: summary.keyPoints ?? [],
+          provider: summary.provider,
+          promptVersion: summary.promptVersion,
+        },
+      });
+
       await this.updateStatus(mediaId, MediaStatus.COMPLETED);
       this.logger.log(`Successfully processed media ${mediaId}`);
     } catch (error) {

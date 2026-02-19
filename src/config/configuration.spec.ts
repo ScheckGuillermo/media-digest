@@ -28,6 +28,8 @@ describe('configuration', () => {
       'audio/mpeg', 'audio/wav', 'audio/ogg', 'audio/mp4', 'video/mp4', 'video/webm',
     ]);
     expect(config.openai.apiKey).toBeUndefined();
+    expect(config.anthropic.apiKey).toBeUndefined();
+    expect(config.anthropic.model).toBe('claude-haiku-4-5-20251001');
     expect(config.version).toBe(pkgVersion);
   });
 
@@ -36,6 +38,16 @@ describe('configuration', () => {
 
     expect(config.version).toBe(pkgVersion);
     expect(typeof config.version).toBe('string');
+  });
+
+  it('should read ANTHROPIC_API_KEY and ANTHROPIC_MODEL from env', () => {
+    process.env.ANTHROPIC_API_KEY = 'sk-ant-test-key';
+    process.env.ANTHROPIC_MODEL = 'claude-sonnet-4-5-20250514';
+
+    const config = configuration();
+
+    expect(config.anthropic.apiKey).toBe('sk-ant-test-key');
+    expect(config.anthropic.model).toBe('claude-sonnet-4-5-20250514');
   });
 
   it('should read PORT and STORAGE_PATH from env', () => {

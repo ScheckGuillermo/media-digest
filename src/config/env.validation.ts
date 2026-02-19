@@ -10,6 +10,14 @@ export class EnvironmentVariables {
   @IsNotEmpty()
   OPENAI_API_KEY!: string;
 
+  @IsString()
+  @IsNotEmpty()
+  ANTHROPIC_API_KEY!: string;
+
+  @IsOptional()
+  @IsString()
+  ANTHROPIC_MODEL: string = 'claude-haiku-4-5-20251001';
+
   @IsOptional()
   @IsNumber()
   PORT: number = 3000;
