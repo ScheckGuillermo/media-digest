@@ -9,6 +9,8 @@ export interface SummarizationResult {
   text: string;
   actionItems?: string[];
   keyPoints?: string[];
+  provider: string;
+  promptVersion?: string;
 }
 
 export interface SummarizationProvider {

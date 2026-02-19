@@ -15,9 +15,11 @@ describe('ProcessingService', () => {
   let prisma: {
     media: Record<string, jest.Mock>;
     transcription: Record<string, jest.Mock>;
+    summary: Record<string, jest.Mock>;
   };
   let storage: { download: jest.Mock };
   let transcription: { transcribe: jest.Mock };
+  let summarization: { summarize: jest.Mock };
 
   const mediaId = 'test-media-id';
 
@@ -33,9 +35,18 @@ describe('ProcessingService', () => {
 
   const transcriptionResult = {
     text: 'Hello world',
+    provider: 'openAi',
     language: 'en',
     duration: 10.5,
     segments: [{ start: 0, end: 10.5, text: 'Hello world' }],
+  };
+
+  const summarizationResult = {
+    text: 'Summary of the transcription.',
+    keyPoints: ['Key point 1'],
+    actionItems: ['Action item 1'],
+    provider: 'claude',
+    promptVersion: '1.0.0',
   };
 
   beforeEach(async () => {
@@ -45,6 +56,9 @@ describe('ProcessingService', () => {
         update: jest.fn(),
       },
       transcription: {
+        create: jest.fn(),
+      },
+      summary: {
         create: jest.fn(),
       },
     };
@@ -57,13 +71,17 @@ describe('ProcessingService', () => {
       transcribe: jest.fn(),
     };
 
+    summarization = {
+      summarize: jest.fn(),
+    };
+
     const module = await Test.createTestingModule({
       providers: [
         ProcessingService,
         { provide: PrismaService, useValue: prisma },
         { provide: StorageService, useValue: storage },
         { provide: TranscriptionService, useValue: transcription },
-        { provide: SummarizationService, useValue: {} },
+        { provide: SummarizationService, useValue: summarization },
       ],
     }).compile();
 
@@ -75,8 +93,10 @@ describe('ProcessingService', () => {
       prisma.media.findUnique.mockResolvedValue(pendingMedia);
       storage.download.mockResolvedValue(Buffer.from('audio data'));
       transcription.transcribe.mockResolvedValue(transcriptionResult);
+      summarization.summarize.mockResolvedValue(summarizationResult);
       prisma.media.update.mockResolvedValue({});
       prisma.transcription.create.mockResolvedValue({});
+      prisma.summary.create.mockResolvedValue({});
 
       await service.processMedia(mediaId);
 
@@ -96,9 +116,29 @@ describe('ProcessingService', () => {
         data: {
           mediaId,
           text: transcriptionResult.text,
+          provider: transcriptionResult.provider,
           language: transcriptionResult.language,
           duration: transcriptionResult.duration,
           segments: transcriptionResult.segments,
+        },
+      });
+      expect(prisma.media.update).toHaveBeenCalledWith({
+        where: { id: mediaId },
+        data: { status: 'SUMMARIZING' },
+      });
+      expect(summarization.summarize).toHaveBeenCalledWith(
+        transcriptionResult.text,
+        { type: 'general', extractActionItems: true, extractKeyPoints: true },
+      );
+      expect(prisma.summary.create).toHaveBeenCalledWith({
+        data: {
+          mediaId,
+          text: summarizationResult.text,
+          type: 'general',
+          actionItems: summarizationResult.actionItems,
+          keyPoints: summarizationResult.keyPoints,
+          provider: summarizationResult.provider,
+          promptVersion: summarizationResult.promptVersion,
         },
       });
       expect(prisma.media.update).toHaveBeenCalledWith({
@@ -115,6 +155,7 @@ describe('ProcessingService', () => {
       );
       expect(storage.download).not.toHaveBeenCalled();
       expect(transcription.transcribe).not.toHaveBeenCalled();
+      expect(summarization.summarize).not.toHaveBeenCalled();
       expect(prisma.media.update).not.toHaveBeenCalled();
     });
 
@@ -187,26 +228,54 @@ describe('ProcessingService', () => {
       });
     });
 
-    it('should set status to TRANSCRIBING before calling transcribe', async () => {
-      const callOrder: string[] = [];
+    it('should persist transcription and set FAILED when summarization fails', async () => {
+      const summarizeError = new Error('Summarization service error');
+      prisma.media.findUnique.mockResolvedValue(pendingMedia);
+      storage.download.mockResolvedValue(Buffer.from('audio data'));
+      transcription.transcribe.mockResolvedValue(transcriptionResult);
+      prisma.transcription.create.mockResolvedValue({});
+      prisma.media.update.mockResolvedValue({});
+      summarization.summarize.mockRejectedValue(summarizeError);
+
+      await expect(service.processMedia(mediaId)).rejects.toThrow(
+        summarizeError,
+      );
+
+      // Transcription should have been persisted
+      expect(prisma.transcription.create).toHaveBeenCalled();
+      // Status should be FAILED
+      expect(prisma.media.update).toHaveBeenCalledWith({
+        where: { id: mediaId },
+        data: {
+          status: 'FAILED',
+          errorMessage: 'Summarization service error',
+        },
+      });
+      // Summary should NOT have been created
+      expect(prisma.summary.create).not.toHaveBeenCalled();
+    });
+
+    it('should transition through TRANSCRIBING → SUMMARIZING → COMPLETED in order', async () => {
+      const statusTransitions: string[] = [];
 
       prisma.media.findUnique.mockResolvedValue(pendingMedia);
       storage.download.mockResolvedValue(Buffer.from('audio data'));
       prisma.media.update.mockImplementation(async (args) => {
-        if (args.data.status === 'TRANSCRIBING') {
-          callOrder.push('status:TRANSCRIBING');
-        }
+        statusTransitions.push(args.data.status);
         return {};
       });
-      transcription.transcribe.mockImplementation(async () => {
-        callOrder.push('transcribe');
-        return transcriptionResult;
-      });
+      transcription.transcribe.mockResolvedValue(transcriptionResult);
+      summarization.summarize.mockResolvedValue(summarizationResult);
       prisma.transcription.create.mockResolvedValue({});
+      prisma.summary.create.mockResolvedValue({});
 
       await service.processMedia(mediaId);
 
-      expect(callOrder).toEqual(['status:TRANSCRIBING', 'transcribe']);
+      expect(statusTransitions).toEqual([
+        'TRANSCRIBING',
+        'SUMMARIZING',
+        'COMPLETED',
+      ]);
     });
   });
 });
