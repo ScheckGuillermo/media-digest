@@ -10,11 +10,12 @@ The tool solves a real problem: processing audio/video files locally by transcri
 
 ## What It Does
 
-1. User drags audio/video file to web interface
-2. System stores file locally
-3. Whisper API transcribes audio → text
-4. Claude API summarizes text → summary with key points and action items
-5. User views results in the UI
+1. User uploads audio/video file via REST API
+2. System stores file locally with UUID-based naming
+3. Event emitter triggers the processing pipeline asynchronously
+4. Whisper API transcribes audio → text (with language detection and segments)
+5. Claude API summarizes text → structured output with key points and action items
+6. User retrieves results via API
 
 ## Tech Stack
 
@@ -33,20 +34,20 @@ The tool solves a real problem: processing audio/video files locally by transcri
 src/
 ├── main.ts                  # Bootstrap (prefix /api, ValidationPipe, CORS)
 ├── app.module.ts            # Root module
-├── config/                  # Environment configuration
-├── common/                  # Filters, interceptors
+├── config/                  # Environment configuration + startup validation
+├── common/                  # Filters, interceptors, pipes (FileValidationPipe)
 ├── prisma/                  # Prisma client (global module)
-├── storage/                 # File storage (provider pattern)
-├── transcription/           # Whisper integration (provider pattern)
-├── summarization/           # Claude integration (provider pattern)
-├── processing/              # Pipeline orchestration
+├── storage/                 # LocalStorageProvider (path traversal protection)
+├── transcription/           # OpenAiProvider (whisper-1, gpt-4o-transcribe)
+├── summarization/           # ClaudeProvider (tool-use structured output)
+├── processing/              # Pipeline orchestration + MediaUploadedListener
 ├── media/                   # REST API (controller, service, DTOs)
-└── health/                  # Health check endpoint
+└── health/                  # Health check (DB connectivity, uptime, version)
 ```
 
 ### Key Design Decisions
 
-1. **Provider Pattern**: Transcription and summarization use interfaces (`TranscriptionProvider`, `SummarizationProvider`) with concrete implementations (`OpenAiProvider`, `ClaudeProvider`). This allows swapping implementations without changing business logic.
+1. **Provider Pattern**: Transcription and summarization use interfaces (`TranscriptionProvider`, `SummarizationProvider`) with concrete implementations (`OpenAiProvider`, `ClaudeProvider`). Injection via symbol tokens (`TRANSCRIPTION_PROVIDER`, `SUMMARIZATION_PROVIDER`, `STORAGE_PROVIDER`). This allows swapping implementations without changing business logic.
 
 2. **Local-First**: All processing runs on the user's machine. No cloud storage, no external processing. Docker makes it portable.
 
@@ -54,7 +55,34 @@ src/
 
 4. **Simple Pipeline for MVP**: Synchronous processing (upload → transcribe → summarize). Async queues (Bull/BullMQ) planned for future.
 
-5. **Event-Driven Upload→Processing**: The media controller emits a `media.uploaded` event via `@nestjs/event-emitter`, and a listener in `ProcessingModule` triggers the pipeline. This decouples upload from processing. The plan is to replace `EventEmitter` with BullMQ queues when adding retry/concurrency support.
+5. **Event-Driven Upload→Processing**: The media controller emits a `media.uploaded` event via `@nestjs/event-emitter`, and `MediaUploadedListener` in `ProcessingModule` triggers the pipeline. This decouples upload from processing — the HTTP response returns immediately. The plan is to replace `EventEmitter` with BullMQ queues when adding retry/concurrency support.
+
+6. **Structured Claude Output**: `ClaudeProvider` forces `tool_choice` to call a `save_summary` tool, guaranteeing structured JSON output (`text`, `keyPoints[]`, `actionItems[]`) instead of free text parsing.
+
+7. **Prompt Versioning**: `PROMPT_VERSION` is stored on every `Summary` record, enabling future prompt migration tracking.
+
+## Processing Pipeline
+
+```
+POST /api/media (multipart file)
+  → FileValidationPipe (MIME, size)
+  → storageService.upload() → writes UUID-named file to disk
+  → mediaService.create() → prisma.media.create({ status: PENDING })
+  → eventEmitter.emit('media.uploaded', { mediaId })
+  → HTTP response returned to client
+
+MediaUploadedListener (async, decoupled):
+  → ProcessingService.processMedia(mediaId)
+    ├─ validate: exists, PENDING, has storagePath
+    ├─ storage.download(storagePath) → Buffer
+    ├─ status → TRANSCRIBING
+    ├─ transcription.transcribe(buffer, mimeType)
+    ├─ persist Transcription record
+    ├─ status → SUMMARIZING
+    ├─ summarization.summarize(text, options)
+    ├─ persist Summary record
+    └─ status → COMPLETED (or FAILED + errorMessage on error)
+```
 
 ## Database Schema
 
@@ -62,9 +90,9 @@ Three core models with relationships:
 
 - **Media**: Tracks uploaded files, processing status, storage paths, error handling
 - **Transcription**: Text output, language detection, duration, segments (for timestamps)
-- **Summary**: Generated summary, type (general/meeting/lecture/podcast), action items, key points
+- **Summary**: Generated summary, type (general/meeting/lecture/podcast), action items, key points, prompt version
 
-Status enum: `PENDING → UPLOADING → TRANSCRIBING → SUMMARIZING → COMPLETED | FAILED`
+Status enum: `PENDING → TRANSCRIBING → SUMMARIZING → COMPLETED | FAILED`
 
 Cascade deletes: Deleting a Media record automatically deletes its Transcription and Summary.
 
@@ -74,68 +102,66 @@ All endpoints prefixed with `/api`:
 
 | Method | Path | Description |
 |--------|------|-------------|
-| POST | /api/media | Upload a media file |
+| POST | /api/media | Upload a media file (multipart) |
 | GET | /api/media | List media (query: skip, take, status) |
 | GET | /api/media/:id | Get media detail with transcription and summary |
-| DELETE | /api/media/:id | Delete media and associated data |
-| GET | /api/health | Health check |
+| DELETE | /api/media/:id | Delete media, file, and associated data |
+| GET | /api/health | Health check (DB, uptime, version) |
 
 ## Code Conventions
 
 - **Validation**: DTOs use `class-validator` decorators, enforced by global `ValidationPipe` with `whitelist: true`
+- **File Validation**: `FileValidationPipe` checks presence, size, and MIME type before reaching the controller
 - **Response Format**: All responses wrapped in `{ data: ... }` via `TransformInterceptor`
 - **Error Format**: Standardized via `HttpExceptionFilter` with timestamp and path
+- **API Error Handling**: Providers catch SDK-specific errors (`AuthenticationError`, `RateLimitError`, `APIConnectionError`, etc.) and rethrow as NestJS exceptions with descriptive messages
 - **Naming**: kebab-case for files, PascalCase for classes, camelCase for methods/variables
-- **Tests**: Jest with `*.spec.ts` files alongside source files
+- **Tests**: Jest with `*.spec.ts` files alongside source files. All providers, services, controllers, and common utilities have tests.
 
 ## Environment Variables
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| DATABASE_URL | — | PostgreSQL connection string |
-| STORAGE_PATH | ./uploads | Local file storage directory |
-| MAX_FILE_SIZE | 104857600 | Max upload size in bytes (100 MB) |
-| ALLOWED_MIME_TYPES | audio/mpeg,... | Comma-separated allowed MIME types |
-| PORT | 3000 | Server port |
-| OPENAI_API_KEY | — | For Whisper API (to be added) |
-| ANTHROPIC_API_KEY | — | For Claude API (to be added) |
+| Variable | Required | Default | Description |
+|----------|----------|---------|-------------|
+| DATABASE_URL | Yes | — | PostgreSQL connection string |
+| OPENAI_API_KEY | Yes | — | OpenAI API key (Whisper transcription) |
+| ANTHROPIC_API_KEY | Yes | — | Anthropic API key (Claude summarization) |
+| PORT | No | 3000 | Server port |
+| STORAGE_PATH | No | ./uploads | Local file storage directory |
+| MAX_FILE_SIZE | No | 104857600 | Max upload size in bytes (100 MB) |
+| ALLOWED_MIME_TYPES | No | audio/mpeg,audio/wav,audio/ogg,audio/mp4,video/mp4,video/webm | Comma-separated allowed MIME types |
+| OPENAI_TRANSCRIPTION_MODEL | No | whisper-1 | `whisper-1` or `gpt-4o-transcribe` |
+| ANTHROPIC_MODEL | No | claude-haiku-4-5-20251001 | Claude model for summarization |
 
-## Current State
+All required variables are validated at startup via `class-validator`. Missing or empty values prevent the app from starting.
 
-**Scaffold complete.** All modules, interfaces, DTOs, Prisma schema, and Docker Compose are in place. Services have correct method signatures but contain only stubs (throw `NotImplementedException`).
+## Current State (v1.0.0)
 
-What's working:
-- Project compiles (`npm run build`)
-- Tests pass (`npm test`)
-- Docker Compose starts PostgreSQL
-- API endpoints are routed correctly
-- Prisma schema is defined
+**MVP complete.** The full backend pipeline is working end-to-end:
 
-What's NOT implemented yet:
-- Actual file upload/storage
-- Claude API integration
-- Processing pipeline logic
+- File upload with validation (MIME type, size, path traversal protection)
+- Local storage with UUID-based naming
+- Whisper transcription (two model options, language detection, segments)
+- Claude summarization (structured output via tool-use, prompt versioning)
+- Processing pipeline with status transitions and error handling
+- Media CRUD with file cleanup on delete
+- Health check with DB connectivity, uptime, and version
+- Event-driven decoupling between upload and processing
+- Startup config validation
+- 13 test files covering all providers, services, controllers, and utilities
+
+### What's NOT implemented yet
+
+- Large file support (chunked processing via ffmpeg to handle files exceeding provider limits)
 - Web UI
-
-## Implementation Roadmap
-
-Track progress in GitHub Issues. Rough order:
-
-1. **LocalStorageProvider** - File operations (upload, download, delete)
-2. **Multer configuration** - Receive actual file uploads
-3. **OpenAiProvider** - OpenAI transcription
-4. **ClaudeProvider** - Anthropic summarization
-5. **ProcessingService** - Pipeline orchestration
-6. **Trigger pipeline** - Connect upload to processing
-7. **File cleanup** - Delete files when media is removed
-8. **Web UI** - Drag & drop interface
-9. **Health check** - Add database connectivity check
+- Async processing queues (BullMQ)
+- Runtime model selection
+- Content-type aware summarization (mechanism exists, hardcoded to `general`)
 
 ## Working on This Project
 
 ### Setup
 ```bash
-cp .env.example .env
+cp .env.example .env       # Add API keys
 docker-compose up -d db    # Start PostgreSQL
 npm install
 npx prisma migrate dev
@@ -154,10 +180,10 @@ docker-compose up          # Run full stack
 ### When Implementing Features
 
 1. Check if there's a GitHub Issue for the task
-2. The provider pattern means: implement the interface method, don't change the service
-3. Update status transitions in ProcessingService when implementing pipeline
-4. Add error handling that updates Media.errorMessage and Media.status = FAILED
-5. Write tests alongside implementation (see existing *.spec.ts files for patterns)
+2. The provider pattern means: implement the interface, register it in the module — don't change the service layer
+3. Add error handling that updates `Media.errorMessage` and `Media.status = FAILED`
+4. Write tests alongside implementation (see existing `*.spec.ts` files for patterns)
+5. Providers catch SDK-specific errors and rethrow as NestJS exceptions (see `OpenAiProvider` and `ClaudeProvider` for the pattern)
 
 ## Context for AI Assistants
 
