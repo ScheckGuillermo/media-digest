@@ -35,7 +35,7 @@ export class ClaudeProvider implements SummarizationProvider {
     text: string,
     options?: SummarizationOptions,
   ): Promise<SummarizationResult> {
-    const systemPrompt = buildSystemPrompt(options?.type, options?.maxLength);
+    const systemPrompt = buildSystemPrompt(options?.maxLength);
 
     try {
       const response = await this.client.messages.create({

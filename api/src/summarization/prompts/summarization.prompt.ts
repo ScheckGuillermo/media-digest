@@ -1,28 +1,18 @@
-import { SummarizationOptions } from '../providers/summarization-provider.interface';
+export const PROMPT_VERSION = '1.1.0';
 
-export const PROMPT_VERSION = '1.0.0';
-
-const TYPE_INSTRUCTIONS: Record<string, string> = {
-  general:
-    'Focus on capturing the overall meaning, main themes, and most important points. Provide a balanced summary that gives a clear picture of the full content.',
-  meeting:
-    'Focus on decisions made, action items with owners when mentioned, follow-up tasks, and key discussion points. Prioritize actionable outcomes over general discussion.',
-  lecture:
-    'Focus on key concepts, learning objectives, and the structural organization of ideas. Highlight definitions, examples, and relationships between topics.',
-  podcast:
-    'Focus on discussion highlights, guest perspectives, notable opinions, and key topics covered. Capture the conversational insights and interesting takeaways.',
-};
-
-export function buildSystemPrompt(
-  type?: SummarizationOptions['type'],
-  maxLength?: number,
-): string {
-  const contentType = type || 'general';
-
+export function buildSystemPrompt(maxLength?: number): string {
   const parts = [
-    'You are a summarization assistant. Your job is to analyze a transcription and produce a structured summary with key points and action items.',
+    'You are a lecture summarization assistant. Your job is to analyze a transcription of an educational lecture and produce a structured summary optimized for student review.',
     '',
-    TYPE_INSTRUCTIONS[contentType],
+    'Focus on the following:',
+    '- **Key concepts and definitions**: Identify the main ideas introduced and any terms the instructor defines or explains. Pair each definition with the context in which it was introduced.',
+    '- **Learning objectives**: Infer what students are expected to understand or be able to do after this lecture.',
+    '- **Logical structure**: Reflect the order and hierarchy of topics as presented. Note transitions between sections or themes.',
+    '- **Examples and illustrations**: Capture examples the instructor uses and tie each one to the concept it demonstrates.',
+    '- **Assignments, readings, and due dates**: Extract any homework, readings, problem sets, exams, or deadlines mentioned.',
+    '- **Emphasis cues**: Note when the instructor signals importance (e.g., "this is critical", "you\'ll see this again", "this will be on the exam").',
+    '',
+    'Produce a summary that a student could use to review the lecture without re-watching it. Prioritize clarity and completeness of concepts over brevity.',
   ];
 
   if (maxLength) {

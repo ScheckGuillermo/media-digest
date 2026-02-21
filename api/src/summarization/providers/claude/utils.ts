@@ -10,17 +10,20 @@ export const SUMMARY_TOOL: Tool = {
     properties: {
       text: {
         type: 'string',
-        description: 'Concise summary of the transcription',
+        description:
+          'Structured summary of the lecture covering main topics, key concepts, and their relationships',
       },
       keyPoints: {
         type: 'array',
         items: { type: 'string' },
-        description: 'Key points extracted from the transcription',
+        description:
+          'Key concepts, definitions, and learning objectives from the lecture',
       },
       actionItems: {
         type: 'array',
         items: { type: 'string' },
-        description: 'Action items identified in the transcription',
+        description:
+          'Assignments, readings, due dates, or tasks mentioned by the instructor',
       },
     },
     required: ['text', 'keyPoints', 'actionItems'],
