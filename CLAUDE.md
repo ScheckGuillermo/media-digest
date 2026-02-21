@@ -28,21 +28,37 @@ The tool solves a real problem: processing audio/video files locally by transcri
 | Container | Docker + Docker Compose |
 | Runtime | Node.js 20+ |
 
-## Architecture
+## Repository Structure
+
+This is an npm workspaces monorepo:
 
 ```
-src/
-├── main.ts                  # Bootstrap (prefix /api, ValidationPipe, CORS)
-├── app.module.ts            # Root module
-├── config/                  # Environment configuration + startup validation
-├── common/                  # Filters, interceptors, pipes (FileValidationPipe)
-├── prisma/                  # Prisma client (global module)
-├── storage/                 # LocalStorageProvider (path traversal protection)
-├── transcription/           # OpenAiProvider (whisper-1, gpt-4o-transcribe)
-├── summarization/           # ClaudeProvider (tool-use structured output)
-├── processing/              # Pipeline orchestration + MediaUploadedListener
-├── media/                   # REST API (controller, service, DTOs)
-└── health/                  # Health check (DB connectivity, uptime, version)
+mediadigest/
+├── api/                     # NestJS backend (active)
+│   ├── src/
+│   │   ├── main.ts          # Bootstrap (prefix /api, ValidationPipe, CORS)
+│   │   ├── app.module.ts    # Root module
+│   │   ├── config/          # Environment configuration + startup validation
+│   │   ├── common/          # Filters, interceptors, pipes (FileValidationPipe)
+│   │   ├── prisma/          # Prisma client (global module)
+│   │   ├── storage/         # LocalStorageProvider (path traversal protection)
+│   │   ├── transcription/   # OpenAiProvider (whisper-1, gpt-4o-transcribe)
+│   │   ├── summarization/   # ClaudeProvider (tool-use structured output)
+│   │   ├── processing/      # Pipeline orchestration + MediaUploadedListener
+│   │   ├── media/           # REST API (controller, service, DTOs)
+│   │   └── health/          # Health check (DB connectivity, uptime, version)
+│   ├── prisma/              # Schema + migrations
+│   ├── package.json         # API dependencies and scripts
+│   ├── tsconfig.json
+│   ├── nest-cli.json
+│   ├── .eslintrc.js
+│   ├── Dockerfile
+│   └── .env.example
+├── worker/                  # BullMQ worker (placeholder)
+├── frontend/                # React web UI (placeholder)
+├── package.json             # npm workspaces root
+├── docker-compose.yml       # PostgreSQL + API service
+└── openspec/                # Project-wide design documents
 ```
 
 ### Key Design Decisions
@@ -60,6 +76,8 @@ src/
 6. **Structured Claude Output**: `ClaudeProvider` forces `tool_choice` to call a `save_summary` tool, guaranteeing structured JSON output (`text`, `keyPoints[]`, `actionItems[]`) instead of free text parsing.
 
 7. **Prompt Versioning**: `PROMPT_VERSION` is stored on every `Summary` record, enabling future prompt migration tracking.
+
+8. **npm Workspaces Monorepo**: The repo uses npm workspaces with `api` as the sole active package. Root `package.json` has convenience scripts that delegate to `-w api`. ESLint and tsconfig are per-package (inside `api/`). The lockfile lives at root.
 
 ## Processing Pipeline
 
@@ -161,20 +179,30 @@ All required variables are validated at startup via `class-validator`. Missing o
 
 ### Setup
 ```bash
-cp .env.example .env       # Add API keys
-docker-compose up -d db    # Start PostgreSQL
-npm install
-npx prisma migrate dev
-npm run start:dev
+cp api/.env.example api/.env  # Add API keys
+docker-compose up -d db       # Start PostgreSQL
+npm install                   # Install all workspace dependencies (from root)
+cd api && npx prisma migrate dev && cd ..
+npm run dev                   # Start API in watch mode
 ```
 
 ### Useful Commands
 ```bash
-npm run build              # Compile TypeScript
-npm run lint               # Run ESLint
-npm test                   # Run Jest tests
+# From repository root (convenience scripts):
+npm run build              # Build API
+npm run lint               # Lint API
+npm test                   # Run API tests
+npm run dev                # Start API in dev mode
+
+# From api/ directory (direct):
+npm run start:dev          # Start in watch mode
+npm run test:cov           # Run tests with coverage
 npx prisma studio          # Visual DB browser
-docker-compose up          # Run full stack
+npx prisma migrate dev     # Run migrations
+
+# Docker:
+docker-compose up          # Run full stack (PostgreSQL + API)
+docker-compose up -d db    # Start only PostgreSQL
 ```
 
 ### When Implementing Features
@@ -192,6 +220,7 @@ docker-compose up          # Run full stack
 - **Keep it simple**: Don't over-engineer. MVP first, enhancements later.
 - **Local-first is intentional**: Don't suggest cloud services for storage/processing.
 - **Provider pattern is intentional**: New AI providers should implement existing interfaces.
+- **Monorepo layout**: All backend code lives under `api/`. Root has workspace config only.
 
 When suggesting changes:
 - Respect the existing module structure

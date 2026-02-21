@@ -1,8 +1,14 @@
-# Nestjs specific
-/dist
-/node_modules
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Temp
 /build
 /tmp
+.temp
+.tmp
 
 # Logs
 logs
@@ -19,13 +25,9 @@ lerna-debug.log*
 .env.test
 .env.production
 
-# temp directory
-.temp
-.tmp
+# Uploads
+uploads/
 
-# uploads
-/uploads
-
-# prisma
+# Prisma
 prisma/*.db
 prisma/*.db-journal

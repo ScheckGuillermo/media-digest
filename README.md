@@ -33,10 +33,27 @@ Local media transcription and summarization pipeline. Upload audio/video files, 
 docker-compose up
 
 # Or run locally for development
-cp .env.example .env  # add your API keys
-npm install
-npx prisma migrate dev
-npm run start:dev
+cp api/.env.example api/.env  # add your API keys
+npm install                   # installs all workspace dependencies
+cd api && npx prisma migrate dev && cd ..
+npm run dev                   # starts the API in watch mode
+```
+
+## Project Structure
+
+This is an npm workspaces monorepo:
+
+```
+mediadigest/
+├── api/                  # NestJS backend
+│   ├── src/              # Application source code
+│   ├── prisma/           # Database schema and migrations
+│   ├── package.json      # API dependencies and scripts
+│   └── Dockerfile
+├── worker/               # BullMQ worker (coming soon)
+├── frontend/             # React web UI (coming soon)
+├── package.json          # Workspaces root
+└── docker-compose.yml    # PostgreSQL + API
 ```
 
 ## API Endpoints
@@ -53,6 +70,8 @@ All endpoints are prefixed with `/api`.
 
 ## Environment Variables
 
+Configure in `api/.env` (see `api/.env.example` for template).
+
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
 | `DATABASE_URL` | Yes | — | PostgreSQL connection string |
@@ -65,21 +84,19 @@ All endpoints are prefixed with `/api`.
 | `OPENAI_TRANSCRIPTION_MODEL` | No | `whisper-1` | Transcription model (`whisper-1` or `gpt-4o-transcribe`) |
 | `ANTHROPIC_MODEL` | No | `claude-haiku-4-5-20251001` | Claude model for summarization |
 
-## Architecture
+## Development
 
-```
-src/
-├── main.ts                  # Bootstrap (prefix /api, ValidationPipe, CORS)
-├── app.module.ts            # Root module
-├── config/                  # Environment configuration + validation
-├── common/                  # Filters, interceptors, pipes
-├── prisma/                  # Prisma client (global module)
-├── storage/                 # LocalStorageProvider
-├── transcription/           # OpenAI Whisper provider
-├── summarization/           # Claude provider (tool-use)
-├── processing/              # Pipeline orchestration + event listener
-├── media/                   # REST API (controller, service, DTOs)
-└── health/                  # Health check (DB connectivity)
+```bash
+# From repository root:
+npm run dev     # Start API in watch mode
+npm run build   # Build API
+npm run lint    # Lint API
+npm test        # Run API tests
+
+# From api/ directory:
+npm run test:cov        # Tests with coverage
+npx prisma studio      # Visual DB browser
+npx prisma migrate dev  # Run migrations
 ```
 
 ## Future Plans
