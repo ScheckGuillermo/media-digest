@@ -47,7 +47,7 @@ model Summary {
   media         Media  @relation(fields: [mediaId], references: [id], onDelete: Cascade)
 
   text          String
-  type          String   @default("general")
+  type          String   @default("lecture")
   actionItems   Json?
   keyPoints     Json?
   provider      String   @default("claude")

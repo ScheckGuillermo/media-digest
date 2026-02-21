@@ -86,7 +86,7 @@ describe('ClaudeProvider', () => {
         }),
       );
 
-      await provider.summarize(sampleText, { type: 'meeting' });
+      await provider.summarize(sampleText);
 
       expect(mockCreate).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -103,7 +103,7 @@ describe('ClaudeProvider', () => {
       );
     });
 
-    it('should include type-specific instructions in system prompt', async () => {
+    it('should use lecture-specific system prompt', async () => {
       mockCreate.mockResolvedValue(
         createToolUseResponse({
           text: 'Summary',
@@ -112,11 +112,11 @@ describe('ClaudeProvider', () => {
         }),
       );
 
-      await provider.summarize(sampleText, { type: 'meeting' });
+      await provider.summarize(sampleText);
 
       const callArgs = mockCreate.mock.calls[0][0];
-      expect(callArgs.system).toContain('action items');
-      expect(callArgs.system).toContain('decisions');
+      expect(callArgs.system).toContain('lecture summarization assistant');
+      expect(callArgs.system).toContain('Key concepts and definitions');
     });
 
     it('should throw InternalServerErrorException when no tool_use block returned', async () => {

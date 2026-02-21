@@ -128,13 +128,13 @@ describe('ProcessingService', () => {
       });
       expect(summarization.summarize).toHaveBeenCalledWith(
         transcriptionResult.text,
-        { type: 'general', extractActionItems: true, extractKeyPoints: true },
+        { extractActionItems: true, extractKeyPoints: true },
       );
       expect(prisma.summary.create).toHaveBeenCalledWith({
         data: {
           mediaId,
           text: summarizationResult.text,
-          type: 'general',
+          type: 'lecture',
           actionItems: summarizationResult.actionItems,
           keyPoints: summarizationResult.keyPoints,
           provider: summarizationResult.provider,

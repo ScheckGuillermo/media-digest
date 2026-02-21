@@ -1,5 +1,4 @@
 export interface SummarizationOptions {
-  type?: 'general' | 'meeting' | 'lecture' | 'podcast';
   maxLength?: number;
   extractActionItems?: boolean;
   extractKeyPoints?: boolean;

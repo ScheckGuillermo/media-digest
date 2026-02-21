@@ -49,7 +49,6 @@ export class ProcessingService {
       await this.updateStatus(mediaId, MediaStatus.SUMMARIZING);
 
       const summary = await this.summarization.summarize(result.text, {
-        type: 'general',
         extractActionItems: true,
         extractKeyPoints: true,
       });
@@ -58,7 +57,7 @@ export class ProcessingService {
         data: {
           mediaId,
           text: summary.text,
-          type: 'general',
+          type: 'lecture',
           actionItems: summary.actionItems ?? [],
           keyPoints: summary.keyPoints ?? [],
           provider: summary.provider,
