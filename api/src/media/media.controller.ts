@@ -10,12 +10,11 @@ import {
   UploadedFile,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { MediaService } from './media.service';
 import { StorageService } from '@mediadigest/shared';
+import { ProcessingService } from '../processing/processing.service';
 import { FileValidationPipe } from './pipes/file-validation.pipe';
 import { CreateMediaInput } from './dto/create-media.input';
-import { MediaUploadedEvent } from './events/media-uploaded.event';
 import * as path from 'path';
 
 @Controller('media')
@@ -23,7 +22,7 @@ export class MediaController {
   constructor(
     private readonly mediaService: MediaService,
     private readonly storageService: StorageService,
-    private readonly eventEmitter: EventEmitter2,
+    private readonly processingService: ProcessingService,
   ) {}
 
   @Post()
@@ -45,7 +44,7 @@ export class MediaController {
     };
 
     const media = await this.mediaService.create(input);
-    this.eventEmitter.emit('media.uploaded', new MediaUploadedEvent(media.id));
+    await this.processingService.process(media.id);
     return media;
   }
 

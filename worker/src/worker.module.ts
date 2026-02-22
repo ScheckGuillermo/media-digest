@@ -5,9 +5,9 @@ import {
   PrismaModule,
   QueueModule,
   StorageModule,
-  TranscriptionModule,
-  SummarizationModule,
 } from '@mediadigest/shared';
+import { TranscriptionModule } from './transcription/transcription.module';
+import { SummarizationModule } from './summarization/summarization.module';
 import workerConfiguration from './config/configuration';
 import { validate } from './config/env.validation';
 import { ProcessingProcessor } from './processing.processor';

@@ -1,17 +1,16 @@
 import { Test } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { NotFoundException } from '@nestjs/common';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { MediaController } from './media.controller';
 import { MediaService } from './media.service';
 import { StorageService } from '@mediadigest/shared';
-import { MediaUploadedEvent } from './events/media-uploaded.event';
+import { ProcessingService } from '../processing/processing.service';
 
 describe('MediaController', () => {
   let controller: MediaController;
   let mediaService: Record<string, jest.Mock>;
   let storageService: Record<string, jest.Mock>;
-  let eventEmitter: Record<string, jest.Mock>;
+  let processingService: Record<string, jest.Mock>;
 
   beforeEach(async () => {
     mediaService = {
@@ -25,8 +24,8 @@ describe('MediaController', () => {
       upload: jest.fn(),
     };
 
-    eventEmitter = {
-      emit: jest.fn(),
+    processingService = {
+      process: jest.fn(),
     };
 
     const configService = {
@@ -42,7 +41,7 @@ describe('MediaController', () => {
       providers: [
         { provide: MediaService, useValue: mediaService },
         { provide: StorageService, useValue: storageService },
-        { provide: EventEmitter2, useValue: eventEmitter },
+        { provide: ProcessingService, useValue: processingService },
         { provide: ConfigService, useValue: configService },
       ],
     }).compile();
@@ -77,7 +76,7 @@ describe('MediaController', () => {
     expect(result).toEqual({ id: '1' });
   });
 
-  it('create() should emit media.uploaded event after creation', async () => {
+  it('create() should enqueue processing after creation', async () => {
     const file = {
       originalname: 'recording.mp3',
       mimetype: 'audio/mpeg',
@@ -90,14 +89,7 @@ describe('MediaController', () => {
 
     await controller.create(file);
 
-    expect(eventEmitter.emit).toHaveBeenCalledWith(
-      'media.uploaded',
-      expect.any(MediaUploadedEvent),
-    );
-    expect(eventEmitter.emit).toHaveBeenCalledWith(
-      'media.uploaded',
-      expect.objectContaining({ mediaId: 'media-1' }),
-    );
+    expect(processingService.process).toHaveBeenCalledWith('media-1');
   });
 
   it('findAll() should parse string params to integers', async () => {
