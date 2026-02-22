@@ -4,7 +4,7 @@ import { NotFoundException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { MediaController } from './media.controller';
 import { MediaService } from './media.service';
-import { StorageService } from '../storage/storage.service';
+import { StorageService } from '@mediadigest/shared';
 import { MediaUploadedEvent } from './events/media-uploaded.event';
 
 describe('MediaController', () => {

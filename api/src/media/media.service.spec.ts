@@ -1,7 +1,6 @@
 import { Test } from '@nestjs/testing';
 import { MediaService } from './media.service';
-import { PrismaService } from '../prisma/prisma.service';
-import { StorageService } from '../storage/storage.service';
+import { PrismaService, StorageService } from '@mediadigest/shared';
 import { CreateMediaInput } from './dto/create-media.input';
 import { NotFoundException } from '@nestjs/common';
 

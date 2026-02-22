@@ -2,12 +2,16 @@
   "name": "mediadigest",
   "private": true,
   "workspaces": [
-    "api"
+    "shared",
+    "api",
+    "worker"
   ],
   "scripts": {
-    "dev": "npm run start:dev -w api",
-    "build": "npm run build -w api",
-    "test": "npm test -w api",
+    "build": "npm run build -w shared && npm run build -w api && npm run build -w worker",
+    "build:shared": "npm run build -w shared",
+    "dev:api": "npm run start:dev -w api",
+    "dev:worker": "npm run start:dev -w worker",
+    "test": "npm test -w shared && npm test -w api && npm test -w worker",
     "lint": "npm run lint -w api"
   }
 }

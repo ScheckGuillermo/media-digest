@@ -6,10 +6,12 @@ import {
   InternalServerErrorException,
 } from '@nestjs/common';
 import { Media, MediaStatus } from '@prisma/client';
-import { PrismaService } from '../prisma/prisma.service';
-import { TranscriptionService } from '../transcription/transcription.service';
-import { SummarizationService } from '../summarization/summarization.service';
-import { StorageService } from '../storage/storage.service';
+import {
+  PrismaService,
+  TranscriptionService,
+  SummarizationService,
+  StorageService,
+} from '@mediadigest/shared';
 
 @Injectable()
 export class ProcessingService {
