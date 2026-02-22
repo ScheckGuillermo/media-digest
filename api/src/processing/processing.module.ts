@@ -1,9 +1,11 @@
 import { Module } from '@nestjs/common';
 import { ProcessingService } from './processing.service';
 import { MediaUploadedListener } from './media-uploaded.listener';
-import { TranscriptionModule } from '../transcription/transcription.module';
-import { SummarizationModule } from '../summarization/summarization.module';
-import { StorageModule } from '../storage/storage.module';
+import {
+  TranscriptionModule,
+  SummarizationModule,
+  StorageModule,
+} from '@mediadigest/shared';
 
 @Module({
   imports: [TranscriptionModule, SummarizationModule, StorageModule],

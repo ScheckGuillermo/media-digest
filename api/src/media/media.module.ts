@@ -6,7 +6,7 @@ import { MediaController } from './media.controller';
 import { MediaService } from './media.service';
 import { FileValidationPipe } from './pipes/file-validation.pipe';
 import { ProcessingModule } from '../processing/processing.module';
-import { StorageModule } from '../storage/storage.module';
+import { StorageModule } from '@mediadigest/shared';
 
 @Module({
   imports: [

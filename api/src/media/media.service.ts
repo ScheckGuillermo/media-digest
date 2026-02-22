@@ -1,6 +1,5 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service';
-import { StorageService } from '../storage/storage.service';
+import { PrismaService, StorageService } from '@mediadigest/shared';
 import { CreateMediaInput } from './dto/create-media.input';
 import { Media } from '@prisma/client';
 

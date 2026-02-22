@@ -2,7 +2,7 @@ import { HttpStatus } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Response } from 'express';
 import { HealthController } from './health.controller';
-import { PrismaService } from '../prisma/prisma.service';
+import { PrismaService } from '@mediadigest/shared';
 
 describe('HealthController', () => {
   let controller: HealthController;
