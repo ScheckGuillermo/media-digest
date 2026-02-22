@@ -54,6 +54,8 @@ services:
       DATABASE_URL: postgresql://mediadigest:mediadigest@db:5432/mediadigest
       STORAGE_PATH: /app/uploads
       REDIS_HOST: redis
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
     volumes:
       - uploads:/app/uploads
     depends_on:

@@ -12,9 +12,9 @@ The tool solves a real problem: processing audio/video files locally by transcri
 
 1. User uploads audio/video file via REST API
 2. System stores file locally with UUID-based naming
-3. Event emitter triggers the processing pipeline asynchronously
-4. Whisper API transcribes audio → text (with language detection and segments)
-5. Claude API summarizes text → structured output with key points and action items
+3. API enqueues a BullMQ job for async processing
+4. Worker picks up the job: Whisper API transcribes audio → text (with language detection and segments)
+5. Worker picks up the next job: Claude API summarizes text → structured output with key points and action items
 6. User retrieves results via API
 
 ## Tech Stack
@@ -25,6 +25,7 @@ The tool solves a real problem: processing audio/video files locally by transcri
 | Language | TypeScript (strict mode) |
 | Database | PostgreSQL 16 |
 | ORM | Prisma |
+| Queue | BullMQ + Redis |
 | Container | Docker + Docker Compose |
 | Runtime | Node.js 20+ |
 
@@ -34,30 +35,37 @@ This is an npm workspaces monorepo:
 
 ```
 mediadigest/
-├── api/                     # NestJS backend (active)
+├── api/                     # NestJS backend (REST API + queue producer)
 │   ├── src/
 │   │   ├── main.ts          # Bootstrap (prefix /api, ValidationPipe, CORS)
 │   │   ├── app.module.ts    # Root module
 │   │   ├── config/          # Environment configuration + startup validation
 │   │   ├── common/          # Filters, interceptors, pipes (FileValidationPipe)
-│   │   ├── prisma/          # Prisma client (global module)
-│   │   ├── storage/         # LocalStorageProvider (path traversal protection)
-│   │   ├── transcription/   # OpenAiProvider (whisper-1, gpt-4o-transcribe)
-│   │   ├── summarization/   # ClaudeProvider (tool-use structured output)
-│   │   ├── processing/      # Pipeline orchestration + MediaUploadedListener
+│   │   ├── processing/      # ProcessingService (enqueues BullMQ jobs)
 │   │   ├── media/           # REST API (controller, service, DTOs)
+│   │   ├── queue/           # Bull Board UI module
 │   │   └── health/          # Health check (DB connectivity, uptime, version)
 │   ├── prisma/              # Schema + migrations
-│   ├── package.json         # API dependencies and scripts
+│   ├── package.json
 │   ├── tsconfig.json
 │   ├── nest-cli.json
 │   ├── .eslintrc.js
 │   ├── Dockerfile
 │   └── .env.example
-├── worker/                  # BullMQ worker (placeholder)
+├── worker/                  # BullMQ worker (processing pipeline)
+│   ├── src/
+│   │   ├── worker.ts        # Bootstrap (NestJS standalone app)
+│   │   ├── worker.module.ts # Root module
+│   │   ├── config/          # Worker environment configuration
+│   │   ├── processing.processor.ts  # Job handlers (transcribe, summarize)
+│   │   ├── transcription/   # OpenAiProvider (whisper-1, gpt-4o-transcribe)
+│   │   └── summarization/   # ClaudeProvider (tool-use structured output)
+│   ├── package.json
+│   └── tsconfig.json
+├── shared/                  # Shared modules (Prisma, Storage, Queue, Config)
 ├── frontend/                # React web UI (placeholder)
 ├── package.json             # npm workspaces root
-├── docker-compose.yml       # PostgreSQL + API service
+├── docker-compose.yml       # PostgreSQL + Redis + API + Worker
 └── openspec/                # Project-wide design documents
 ```
 
@@ -69,15 +77,15 @@ mediadigest/
 
 3. **Modular Structure**: Each domain (storage, transcription, summarization) is a separate NestJS module with clear boundaries.
 
-4. **Simple Pipeline for MVP**: Synchronous processing (upload → transcribe → summarize). Async queues (Bull/BullMQ) planned for future.
+4. **BullMQ Async Processing**: Upload enqueues a `transcribe` job via BullMQ. The worker processes it asynchronously, then enqueues a `summarize` job. Each job has 3 attempts with exponential backoff. Upserts ensure retry idempotency.
 
-5. **Event-Driven Upload→Processing**: The media controller emits a `media.uploaded` event via `@nestjs/event-emitter`, and `MediaUploadedListener` in `ProcessingModule` triggers the pipeline. This decouples upload from processing — the HTTP response returns immediately. The plan is to replace `EventEmitter` with BullMQ queues when adding retry/concurrency support.
+5. **API/Worker Separation**: The API only enqueues jobs and reads results from DB. All transcription and summarization logic lives in the worker. This allows independent scaling and prevents long-running AI calls from blocking the API.
 
 6. **Structured Claude Output**: `ClaudeProvider` forces `tool_choice` to call a `save_summary` tool, guaranteeing structured JSON output (`text`, `keyPoints[]`, `actionItems[]`) instead of free text parsing.
 
 7. **Prompt Versioning**: `PROMPT_VERSION` is stored on every `Summary` record, enabling future prompt migration tracking.
 
-8. **npm Workspaces Monorepo**: The repo uses npm workspaces with `api` as the sole active package. Root `package.json` has convenience scripts that delegate to `-w api`. ESLint and tsconfig are per-package (inside `api/`). The lockfile lives at root.
+8. **npm Workspaces Monorepo**: The repo uses npm workspaces with three packages: `api`, `worker`, and `shared`. Root `package.json` has convenience scripts. ESLint and tsconfig are per-package. The lockfile lives at root.
 
 ## Processing Pipeline
 
@@ -86,20 +94,26 @@ POST /api/media (multipart file)
   → FileValidationPipe (MIME, size)
   → storageService.upload() → writes UUID-named file to disk
   → mediaService.create() → prisma.media.create({ status: PENDING })
-  → eventEmitter.emit('media.uploaded', { mediaId })
+  → processingService.process(mediaId) → queue.add('transcribe', { mediaId })
   → HTTP response returned to client
 
-MediaUploadedListener (async, decoupled):
-  → ProcessingService.processMedia(mediaId)
-    ├─ validate: exists, PENDING, has storagePath
-    ├─ storage.download(storagePath) → Buffer
-    ├─ status → TRANSCRIBING
-    ├─ transcription.transcribe(buffer, mimeType)
-    ├─ persist Transcription record
-    ├─ status → SUMMARIZING
-    ├─ summarization.summarize(text, options)
-    ├─ persist Summary record
-    └─ status → COMPLETED (or FAILED + errorMessage on error)
+Worker — handleTranscribe job (3 attempts, exponential backoff):
+  ├─ prisma.media.findUnique(mediaId)
+  ├─ storage.download(storagePath) → Buffer
+  ├─ status → TRANSCRIBING
+  ├─ transcription.transcribe(buffer, mimeType)
+  ├─ prisma.transcription.upsert(...)
+  └─ queue.add('summarize', { mediaId })
+
+Worker — handleSummarize job (3 attempts, exponential backoff):
+  ├─ prisma.media.findUnique(mediaId, include: transcription)
+  ├─ status → SUMMARIZING
+  ├─ summarization.summarize(text, options)
+  ├─ prisma.summary.upsert(...)
+  └─ status → COMPLETED
+
+Worker — onFailed (all retries exhausted):
+  └─ status → FAILED + errorMessage
 ```
 
 ## Database Schema
@@ -149,6 +163,8 @@ All endpoints prefixed with `/api`:
 | ALLOWED_MIME_TYPES | No | audio/mpeg,audio/wav,audio/ogg,audio/mp4,video/mp4,video/webm | Comma-separated allowed MIME types |
 | OPENAI_TRANSCRIPTION_MODEL | No | whisper-1 | `whisper-1` or `gpt-4o-transcribe` |
 | ANTHROPIC_MODEL | No | claude-haiku-4-5-20251001 | Claude model for summarization |
+| REDIS_HOST | No | localhost | Redis host for BullMQ |
+| REDIS_PORT | No | 6379 | Redis port for BullMQ |
 
 All required variables are validated at startup via `class-validator`. Missing or empty values prevent the app from starting.
 
@@ -160,30 +176,31 @@ All required variables are validated at startup via `class-validator`. Missing o
 - Local storage with UUID-based naming
 - Whisper transcription (two model options, language detection, segments)
 - Claude summarization (structured output via tool-use, prompt versioning)
-- Processing pipeline with status transitions and error handling
+- BullMQ async processing with retry support (3 attempts, exponential backoff)
+- API/Worker separation — API enqueues, worker processes
 - Media CRUD with file cleanup on delete
 - Health check with DB connectivity, uptime, and version
-- Event-driven decoupling between upload and processing
+- Bull Board UI at `/queues` for queue monitoring
 - Startup config validation
-- 13 test files covering all providers, services, controllers, and utilities
+- 19 test files across api, worker, and shared packages
 
 ### What's NOT implemented yet
 
 - Large file support (chunked processing via ffmpeg to handle files exceeding provider limits)
 - Web UI
-- Async processing queues (BullMQ)
 - Runtime model selection
-- Content-type aware summarization (mechanism exists, hardcoded to `general`)
+- Content-type aware summarization (mechanism exists, hardcoded to `lecture`)
 
 ## Working on This Project
 
 ### Setup
 ```bash
 cp api/.env.example api/.env  # Add API keys
-docker-compose up -d db       # Start PostgreSQL
+docker-compose up -d db redis # Start PostgreSQL + Redis
 npm install                   # Install all workspace dependencies (from root)
 cd api && npx prisma migrate dev && cd ..
 npm run dev                   # Start API in watch mode
+npm run dev -w worker         # Start worker in another terminal
 ```
 
 ### Useful Commands
@@ -200,9 +217,13 @@ npm run test:cov           # Run tests with coverage
 npx prisma studio          # Visual DB browser
 npx prisma migrate dev     # Run migrations
 
+# Worker:
+npm run start:dev -w worker   # Start worker in dev mode
+npm test -w worker             # Run worker tests
+
 # Docker:
-docker-compose up          # Run full stack (PostgreSQL + API)
-docker-compose up -d db    # Start only PostgreSQL
+docker-compose up          # Run full stack (PostgreSQL + Redis + API + Worker)
+docker-compose up -d db redis  # Start only PostgreSQL + Redis
 ```
 
 ### When Implementing Features
@@ -220,7 +241,7 @@ docker-compose up -d db    # Start only PostgreSQL
 - **Keep it simple**: Don't over-engineer. MVP first, enhancements later.
 - **Local-first is intentional**: Don't suggest cloud services for storage/processing.
 - **Provider pattern is intentional**: New AI providers should implement existing interfaces.
-- **Monorepo layout**: All backend code lives under `api/`. Root has workspace config only.
+- **Monorepo layout**: Three packages — `api` (REST + queue producer), `worker` (processing pipeline), `shared` (Prisma, Storage, Queue, Config).
 
 When suggesting changes:
 - Respect the existing module structure

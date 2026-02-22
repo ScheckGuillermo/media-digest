@@ -1,14 +1,11 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { EventEmitterModule } from '@nestjs/event-emitter';
 import { BullBoardModule } from '@bull-board/nestjs';
 import { ExpressAdapter } from '@bull-board/express';
 import {
   configuration as sharedConfiguration,
   PrismaModule,
   StorageModule,
-  TranscriptionModule,
-  SummarizationModule,
   QueueModule,
 } from '@mediadigest/shared';
 import apiConfiguration from './config/configuration';
@@ -25,15 +22,12 @@ import { QueueBoardModule } from './queue/queue-board.module';
       load: [sharedConfiguration, apiConfiguration],
       validate,
     }),
-    EventEmitterModule.forRoot(),
     BullBoardModule.forRoot({
       route: '/queues',
       adapter: ExpressAdapter,
     }),
     PrismaModule,
     StorageModule,
-    TranscriptionModule,
-    SummarizationModule,
     ProcessingModule,
     MediaModule,
     HealthModule,
