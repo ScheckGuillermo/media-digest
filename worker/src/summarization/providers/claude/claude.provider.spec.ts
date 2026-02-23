@@ -1,4 +1,3 @@
-import { InternalServerErrorException, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Anthropic, {
   APIConnectionError,
@@ -50,7 +49,6 @@ describe('ClaudeProvider', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    jest.spyOn(Logger.prototype, 'error').mockImplementation();
     provider = new ClaudeProvider(createMockClient(), createConfig());
   });
 
@@ -119,13 +117,13 @@ describe('ClaudeProvider', () => {
       expect(callArgs.system).toContain('Key concepts and definitions');
     });
 
-    it('should throw InternalServerErrorException when no tool_use block returned', async () => {
+    it('should throw when no tool_use block returned', async () => {
       mockCreate.mockResolvedValue({
         content: [{ type: 'text', text: 'Some text response' }],
       });
 
       await expect(provider.summarize(sampleText)).rejects.toThrow(
-        InternalServerErrorException,
+        'Claude did not return a tool_use response',
       );
     });
 
@@ -164,69 +162,52 @@ describe('ClaudeProvider', () => {
     });
   });
 
-  describe('API error handling', () => {
+  describe('API error propagation', () => {
     const sampleText = 'Some transcription text';
 
-    it('should throw InternalServerErrorException on AuthenticationError', async () => {
+    it('should propagate AuthenticationError', async () => {
       mockCreate.mockRejectedValue(
         new AuthenticationError(401, undefined, 'Unauthorized', new Headers()),
       );
 
       await expect(provider.summarize(sampleText)).rejects.toThrow(
-        InternalServerErrorException,
-      );
-      await expect(provider.summarize(sampleText)).rejects.toThrow(
-        'Summarization service authentication failed',
+        AuthenticationError,
       );
     });
 
-    it('should throw InternalServerErrorException on RateLimitError', async () => {
+    it('should propagate RateLimitError', async () => {
       mockCreate.mockRejectedValue(
         new RateLimitError(429, undefined, 'Rate limited', new Headers()),
       );
 
       await expect(provider.summarize(sampleText)).rejects.toThrow(
-        InternalServerErrorException,
-      );
-      await expect(provider.summarize(sampleText)).rejects.toThrow(
-        'Summarization service rate limit exceeded',
+        RateLimitError,
       );
     });
 
-    it('should throw InternalServerErrorException on APIConnectionError', async () => {
+    it('should propagate APIConnectionError', async () => {
       mockCreate.mockRejectedValue(
         new APIConnectionError({ cause: new Error('Connection failed') }),
       );
 
       await expect(provider.summarize(sampleText)).rejects.toThrow(
-        InternalServerErrorException,
-      );
-      await expect(provider.summarize(sampleText)).rejects.toThrow(
-        'Summarization service connection failed',
+        APIConnectionError,
       );
     });
 
-    it('should throw InternalServerErrorException on generic APIError', async () => {
+    it('should propagate generic APIError', async () => {
       mockCreate.mockRejectedValue(
         new APIError(500, undefined, 'Server error', new Headers()),
       );
 
-      await expect(provider.summarize(sampleText)).rejects.toThrow(
-        InternalServerErrorException,
-      );
-      await expect(provider.summarize(sampleText)).rejects.toThrow(
-        'Summarization service error',
-      );
+      await expect(provider.summarize(sampleText)).rejects.toThrow(APIError);
     });
 
-    it('should throw InternalServerErrorException on unexpected errors', async () => {
+    it('should propagate unexpected errors', async () => {
       mockCreate.mockRejectedValue(new Error('Something unexpected'));
 
       await expect(provider.summarize(sampleText)).rejects.toThrow(
-        InternalServerErrorException,
-      );
-      await expect(provider.summarize(sampleText)).rejects.toThrow(
-        'Unexpected summarization error',
+        'Something unexpected',
       );
     });
   });

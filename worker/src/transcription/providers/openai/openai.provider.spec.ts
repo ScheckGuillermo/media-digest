@@ -1,4 +1,3 @@
-import { BadRequestException, InternalServerErrorException, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import OpenAI, {
   APIConnectionError,
@@ -51,7 +50,6 @@ describe('OpenAiProvider', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    jest.spyOn(Logger.prototype, 'error').mockImplementation();
     mockToFile.mockResolvedValue({ name: 'audio.mp3' });
     provider = new OpenAiProvider(createMockClient(), createConfig('sk-test-key'));
   });
@@ -140,10 +138,10 @@ describe('OpenAiProvider', () => {
       expect(result.segments).toBeUndefined();
     });
 
-    it('should throw BadRequestException for unsupported MIME type', async () => {
+    it('should throw for unsupported MIME type', async () => {
       await expect(
         provider.transcribe(validBuffer, 'video/mp4'),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow('Unsupported audio format: video/mp4');
     });
 
     it('should throw when model is unsupported', async () => {
@@ -157,12 +155,12 @@ describe('OpenAiProvider', () => {
       ).rejects.toThrow('Unsupported transcription model: unknown-model');
     });
 
-    it('should throw BadRequestException when file exceeds 25 MB', async () => {
+    it('should throw when file exceeds upload limit', async () => {
       const largeBuffer = Buffer.alloc(25 * 1024 * 1024 + 1);
 
       await expect(
         provider.transcribe(largeBuffer, validMimeType),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(/exceeds the upload limit/);
     });
 
     it('should use correct extension for each MIME type', async () => {
@@ -183,56 +181,56 @@ describe('OpenAiProvider', () => {
     });
   });
 
-  describe('API error handling', () => {
+  describe('API error propagation', () => {
     const validBuffer = Buffer.from('audio-data');
     const validMimeType = 'audio/mpeg';
 
-    it('should throw InternalServerErrorException on AuthenticationError', async () => {
+    it('should propagate AuthenticationError', async () => {
       mockCreate.mockRejectedValue(
         new AuthenticationError(401, undefined, 'Unauthorized', new Headers()),
       );
 
       await expect(
         provider.transcribe(validBuffer, validMimeType),
-      ).rejects.toThrow(InternalServerErrorException);
+      ).rejects.toThrow(AuthenticationError);
     });
 
-    it('should throw InternalServerErrorException on RateLimitError', async () => {
+    it('should propagate RateLimitError', async () => {
       mockCreate.mockRejectedValue(
         new RateLimitError(429, undefined, 'Rate limited', new Headers()),
       );
 
       await expect(
         provider.transcribe(validBuffer, validMimeType),
-      ).rejects.toThrow(InternalServerErrorException);
+      ).rejects.toThrow(RateLimitError);
     });
 
-    it('should throw InternalServerErrorException on APIConnectionError', async () => {
+    it('should propagate APIConnectionError', async () => {
       mockCreate.mockRejectedValue(
         new APIConnectionError({ cause: new Error('Connection failed') }),
       );
 
       await expect(
         provider.transcribe(validBuffer, validMimeType),
-      ).rejects.toThrow(InternalServerErrorException);
+      ).rejects.toThrow(APIConnectionError);
     });
 
-    it('should throw InternalServerErrorException on generic APIError', async () => {
+    it('should propagate generic APIError', async () => {
       mockCreate.mockRejectedValue(
         new APIError(500, undefined, 'Server error', new Headers()),
       );
 
       await expect(
         provider.transcribe(validBuffer, validMimeType),
-      ).rejects.toThrow(InternalServerErrorException);
+      ).rejects.toThrow(APIError);
     });
 
-    it('should throw InternalServerErrorException on unexpected errors', async () => {
+    it('should propagate unexpected errors', async () => {
       mockCreate.mockRejectedValue(new Error('Something unexpected'));
 
       await expect(
         provider.transcribe(validBuffer, validMimeType),
-      ).rejects.toThrow(InternalServerErrorException);
+      ).rejects.toThrow('Something unexpected');
     });
   });
 

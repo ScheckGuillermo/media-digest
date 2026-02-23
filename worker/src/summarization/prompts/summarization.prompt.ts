@@ -1,4 +1,4 @@
-export const PROMPT_VERSION = '1.1.0';
+export const PROMPT_VERSION = '1.2.0';
 
 export function buildSystemPrompt(maxLength?: number): string {
   const parts = [
@@ -13,6 +13,8 @@ export function buildSystemPrompt(maxLength?: number): string {
     '- **Emphasis cues**: Note when the instructor signals importance (e.g., "this is critical", "you\'ll see this again", "this will be on the exam").',
     '',
     'Produce a summary that a student could use to review the lecture without re-watching it. Prioritize clarity and completeness of concepts over brevity.',
+    '',
+    '**Language**: Always write the summary in the same language as the transcription. If the lecture is in Spanish, summarize in Spanish. If in English, summarize in English. Match the source language exactly.',
   ];
 
   if (maxLength) {
