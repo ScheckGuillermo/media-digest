@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { BullModule } from '@nestjs/bullmq';
 import { ConfigService } from '@nestjs/config';
-import { PROCESSING_QUEUE } from './queue.constants';
+import { TRANSCRIPTION_QUEUE, SUMMARIZATION_QUEUE } from './queue.constants';
 
 @Module({
   imports: [
@@ -14,7 +14,10 @@ import { PROCESSING_QUEUE } from './queue.constants';
       }),
       inject: [ConfigService],
     }),
-    BullModule.registerQueue({ name: PROCESSING_QUEUE }),
+    BullModule.registerQueue(
+      { name: TRANSCRIPTION_QUEUE },
+      { name: SUMMARIZATION_QUEUE },
+    ),
   ],
   exports: [BullModule],
 })

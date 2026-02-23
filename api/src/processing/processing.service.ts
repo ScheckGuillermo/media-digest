@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import {
-  PROCESSING_QUEUE,
+  TRANSCRIPTION_QUEUE,
   TRANSCRIBE_JOB,
   TranscribeJobData,
 } from '@mediadigest/shared';
@@ -12,7 +12,7 @@ export class ProcessingService {
   private readonly logger = new Logger(ProcessingService.name);
 
   constructor(
-    @InjectQueue(PROCESSING_QUEUE) private readonly queue: Queue,
+    @InjectQueue(TRANSCRIPTION_QUEUE) private readonly queue: Queue,
   ) {}
 
   async process(mediaId: string): Promise<void> {

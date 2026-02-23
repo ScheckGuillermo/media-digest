@@ -23,7 +23,8 @@ export { LocalStorageProvider } from './storage/providers/local.provider';
 // Queue
 export { QueueModule } from './queue/queue.module';
 export {
-  PROCESSING_QUEUE,
+  TRANSCRIPTION_QUEUE,
+  SUMMARIZATION_QUEUE,
   TRANSCRIBE_JOB,
   SUMMARIZE_JOB,
 } from './queue/queue.constants';

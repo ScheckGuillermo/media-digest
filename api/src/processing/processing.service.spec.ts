@@ -2,7 +2,7 @@ import { Test } from '@nestjs/testing';
 import { getQueueToken } from '@nestjs/bullmq';
 import { ProcessingService } from './processing.service';
 import {
-  PROCESSING_QUEUE,
+  TRANSCRIPTION_QUEUE,
   TRANSCRIBE_JOB,
 } from '@mediadigest/shared';
 
@@ -16,7 +16,7 @@ describe('ProcessingService', () => {
     const module = await Test.createTestingModule({
       providers: [
         ProcessingService,
-        { provide: getQueueToken(PROCESSING_QUEUE), useValue: queue },
+        { provide: getQueueToken(TRANSCRIPTION_QUEUE), useValue: queue },
       ],
     }).compile();
 
