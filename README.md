@@ -23,20 +23,23 @@ Local media transcription and summarization pipeline. Upload audio/video files, 
 | Language | TypeScript (strict) |
 | Database | PostgreSQL 16 |
 | ORM | Prisma |
+| Queue | BullMQ + Redis |
 | Container | Docker + Docker Compose |
 | Runtime | Node.js 20+ |
 
 ## Setup
 
 ```bash
-# Start PostgreSQL and the app
+# Start the full stack (PostgreSQL + Redis + API + Worker)
 docker-compose up
 
 # Or run locally for development
-cp api/.env.example api/.env  # add your API keys
-npm install                   # installs all workspace dependencies
+cp api/.env.example api/.env    # add your API keys
+docker-compose up -d db redis   # start PostgreSQL + Redis
+npm install                     # installs all workspace dependencies
 cd api && npx prisma migrate dev && cd ..
-npm run dev                   # starts the API in watch mode
+npm run dev                     # starts the API in watch mode
+npm run dev -w worker           # starts the worker in another terminal
 ```
 
 ## Project Structure
@@ -45,15 +48,16 @@ This is an npm workspaces monorepo:
 
 ```
 mediadigest/
-├── api/                  # NestJS backend
+├── api/                  # NestJS backend (REST API + queue producer)
 │   ├── src/              # Application source code
 │   ├── prisma/           # Database schema and migrations
 │   ├── package.json      # API dependencies and scripts
 │   └── Dockerfile
-├── worker/               # BullMQ worker (coming soon)
+├── worker/               # BullMQ worker (transcription + summarization processors)
+├── shared/               # Shared modules (Prisma, Storage, Queue, Config)
 ├── frontend/             # React web UI (coming soon)
 ├── package.json          # Workspaces root
-└── docker-compose.yml    # PostgreSQL + API
+└── docker-compose.yml    # PostgreSQL + Redis + API + Worker
 ```
 
 ## API Endpoints
@@ -83,27 +87,31 @@ Configure in `api/.env` (see `api/.env.example` for template).
 | `ALLOWED_MIME_TYPES` | No | `audio/mpeg,audio/wav,audio/ogg,audio/mp4,video/mp4,video/webm` | Comma-separated allowed MIME types |
 | `OPENAI_TRANSCRIPTION_MODEL` | No | `whisper-1` | Transcription model (`whisper-1` or `gpt-4o-transcribe`) |
 | `ANTHROPIC_MODEL` | No | `claude-haiku-4-5-20251001` | Claude model for summarization |
+| `REDIS_HOST` | No | `localhost` | Redis host for BullMQ |
+| `REDIS_PORT` | No | `6379` | Redis port for BullMQ |
 
 ## Development
 
 ```bash
 # From repository root:
-npm run dev     # Start API in watch mode
-npm run build   # Build API
-npm run lint    # Lint API
-npm test        # Run API tests
+npm run dev              # Start API in watch mode
+npm run dev -w worker    # Start worker in watch mode
+npm run build            # Build all packages
+npm run lint             # Lint API
+npm test                 # Run all tests (shared + api + worker)
 
 # From api/ directory:
-npm run test:cov        # Tests with coverage
-npx prisma studio      # Visual DB browser
-npx prisma migrate dev  # Run migrations
+npm run test:cov         # Tests with coverage
+npx prisma studio       # Visual DB browser
+npx prisma migrate dev   # Run migrations
 ```
+
+Queue monitoring UI available at `http://localhost:3000/api/queues` (Bull Board).
 
 ## Future Plans
 
 - Large file support (chunked processing via ffmpeg)
 - Web UI (drag & drop interface)
-- BullMQ queues for async processing with retry and concurrency
 - Content-type aware summarization (meeting, lecture, podcast)
 - Runtime model selection for transcription and summarization
 - Additional transcription/summarization providers
