@@ -1,6 +1,6 @@
 {
   "name": "@mediadigest/worker",
-  "version": "1.0.0",
+  "version": "1.5.0",
   "description": "BullMQ worker for MediaDigest processing pipeline",
   "license": "MIT",
   "scripts": {

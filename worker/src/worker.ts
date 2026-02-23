@@ -8,7 +8,7 @@ async function bootstrap() {
   const app = await NestFactory.createApplicationContext(WorkerModule);
   app.enableShutdownHooks();
 
-  logger.log('Worker started — consuming jobs from processing queue');
+  logger.log('Worker started — consuming jobs from transcription and summarization queues');
 }
 
 bootstrap();

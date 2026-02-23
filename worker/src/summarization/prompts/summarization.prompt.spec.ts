@@ -11,6 +11,7 @@ describe('buildSystemPrompt', () => {
     expect(prompt).toContain('Examples and illustrations');
     expect(prompt).toContain('Assignments, readings, and due dates');
     expect(prompt).toContain('Emphasis cues');
+    expect(prompt).toContain('same language as the transcription');
   });
 
   it('should include maxLength instruction when provided', () => {
@@ -25,7 +26,7 @@ describe('buildSystemPrompt', () => {
     expect(prompt).not.toMatch(/under \d+ words/);
   });
 
-  it('should export PROMPT_VERSION as 1.1.0', () => {
-    expect(PROMPT_VERSION).toBe('1.1.0');
+  it('should export PROMPT_VERSION as 1.2.0', () => {
+    expect(PROMPT_VERSION).toBe('1.2.0');
   });
 });

@@ -10,7 +10,6 @@ import { TranscriptionModule } from './transcription/transcription.module';
 import { SummarizationModule } from './summarization/summarization.module';
 import workerConfiguration from './config/configuration';
 import { validate } from './config/env.validation';
-import { ProcessingProcessor } from './processing.processor';
 
 @Module({
   imports: [
@@ -25,6 +24,5 @@ import { ProcessingProcessor } from './processing.processor';
     TranscriptionModule,
     SummarizationModule,
   ],
-  providers: [ProcessingProcessor],
 })
 export class WorkerModule {}

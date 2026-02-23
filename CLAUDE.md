@@ -57,9 +57,9 @@ mediadigest/
 │   │   ├── worker.ts        # Bootstrap (NestJS standalone app)
 │   │   ├── worker.module.ts # Root module
 │   │   ├── config/          # Worker environment configuration
-│   │   ├── processing.processor.ts  # Job handlers (transcribe, summarize)
-│   │   ├── transcription/   # OpenAiProvider (whisper-1, gpt-4o-transcribe)
-│   │   └── summarization/   # ClaudeProvider (tool-use structured output)
+│   │   ├── common/          # BaseProcessor (shared helpers, error handling)
+│   │   ├── transcription/   # TranscriptionProcessor + OpenAiProvider
+│   │   └── summarization/   # SummarizationProcessor + ClaudeProvider
 │   ├── package.json
 │   └── tsconfig.json
 ├── shared/                  # Shared modules (Prisma, Storage, Queue, Config)
@@ -77,7 +77,7 @@ mediadigest/
 
 3. **Modular Structure**: Each domain (storage, transcription, summarization) is a separate NestJS module with clear boundaries.
 
-4. **BullMQ Async Processing**: Upload enqueues a `transcribe` job via BullMQ. The worker processes it asynchronously, then enqueues a `summarize` job. Each job has 3 attempts with exponential backoff. Upserts ensure retry idempotency.
+4. **BullMQ Async Processing**: Two dedicated queues — `transcription` and `summarization` — each with its own processor class. Upload enqueues to the transcription queue; on completion, the transcription processor enqueues to the summarization queue. Each job has 3 attempts with exponential backoff. Upserts ensure retry idempotency.
 
 5. **API/Worker Separation**: The API only enqueues jobs and reads results from DB. All transcription and summarization logic lives in the worker. This allows independent scaling and prevents long-running AI calls from blocking the API.
 
@@ -94,25 +94,25 @@ POST /api/media (multipart file)
   → FileValidationPipe (MIME, size)
   → storageService.upload() → writes UUID-named file to disk
   → mediaService.create() → prisma.media.create({ status: PENDING })
-  → processingService.process(mediaId) → queue.add('transcribe', { mediaId })
+  → processingService.process(mediaId) → transcriptionQueue.add('transcribe', { mediaId })
   → HTTP response returned to client
 
-Worker — handleTranscribe job (3 attempts, exponential backoff):
+TranscriptionProcessor — transcription queue (3 attempts, exponential backoff):
   ├─ prisma.media.findUnique(mediaId)
   ├─ storage.download(storagePath) → Buffer
   ├─ status → TRANSCRIBING
-  ├─ transcription.transcribe(buffer, mimeType)
+  ├─ provider.transcribe(buffer, mimeType)
   ├─ prisma.transcription.upsert(...)
-  └─ queue.add('summarize', { mediaId })
+  └─ summarizationQueue.add('summarize', { mediaId })
 
-Worker — handleSummarize job (3 attempts, exponential backoff):
+SummarizationProcessor — summarization queue (3 attempts, exponential backoff):
   ├─ prisma.media.findUnique(mediaId, include: transcription)
   ├─ status → SUMMARIZING
-  ├─ summarization.summarize(text, options)
+  ├─ provider.summarize(text, options)
   ├─ prisma.summary.upsert(...)
   └─ status → COMPLETED
 
-Worker — onFailed (all retries exhausted):
+BaseProcessor — onFailed (all retries exhausted):
   └─ status → FAILED + errorMessage
 ```
 
@@ -146,7 +146,7 @@ All endpoints prefixed with `/api`:
 - **File Validation**: `FileValidationPipe` checks presence, size, and MIME type before reaching the controller
 - **Response Format**: All responses wrapped in `{ data: ... }` via `TransformInterceptor`
 - **Error Format**: Standardized via `HttpExceptionFilter` with timestamp and path
-- **API Error Handling**: Providers catch SDK-specific errors (`AuthenticationError`, `RateLimitError`, `APIConnectionError`, etc.) and rethrow as NestJS exceptions with descriptive messages
+- **Worker Error Handling**: Providers let SDK errors propagate naturally. `BaseProcessor.onFailed` catches exhausted retries and marks media as `FAILED` with the error message.
 - **Naming**: kebab-case for files, PascalCase for classes, camelCase for methods/variables
 - **Tests**: Jest with `*.spec.ts` files alongside source files. All providers, services, controllers, and common utilities have tests.
 
@@ -168,7 +168,7 @@ All endpoints prefixed with `/api`:
 
 All required variables are validated at startup via `class-validator`. Missing or empty values prevent the app from starting.
 
-## Current State (v1.0.0)
+## Current State (v1.5.0)
 
 **MVP complete.** The full backend pipeline is working end-to-end:
 
@@ -180,9 +180,9 @@ All required variables are validated at startup via `class-validator`. Missing o
 - API/Worker separation — API enqueues, worker processes
 - Media CRUD with file cleanup on delete
 - Health check with DB connectivity, uptime, and version
-- Bull Board UI at `/queues` for queue monitoring
+- Bull Board UI at `/api/queues` showing transcription and summarization queues
 - Startup config validation
-- 19 test files across api, worker, and shared packages
+- 21 test files across api, worker, and shared packages
 
 ### What's NOT implemented yet
 
@@ -229,10 +229,10 @@ docker-compose up -d db redis  # Start only PostgreSQL + Redis
 ### When Implementing Features
 
 1. Check if there's a GitHub Issue for the task
-2. The provider pattern means: implement the interface, register it in the module — don't change the service layer
+2. The provider pattern means: implement the interface, register it in the module with a symbol token, inject it in the processor
 3. Add error handling that updates `Media.errorMessage` and `Media.status = FAILED`
 4. Write tests alongside implementation (see existing `*.spec.ts` files for patterns)
-5. Providers catch SDK-specific errors and rethrow as NestJS exceptions (see `OpenAiProvider` and `ClaudeProvider` for the pattern)
+5. Providers should let SDK errors propagate — `BaseProcessor.onFailed` handles retry exhaustion and marks media as FAILED
 
 ## Context for AI Assistants
 
