@@ -22,4 +22,8 @@ export class StorageService {
   delete(path: string): Promise<void> {
     return this.provider.delete(path);
   }
+
+  getFilePath(path: string): string {
+    return this.provider.getFilePath(path);
+  }
 }

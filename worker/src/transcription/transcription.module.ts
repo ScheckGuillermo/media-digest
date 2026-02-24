@@ -6,6 +6,7 @@ import { TRANSCRIPTION_PROVIDER } from './providers/transcription-provider.inter
 import { OpenAiConfig } from './providers/openai/openai.config';
 import { OPENAI_CLIENT } from './providers/openai/utils';
 import { TranscriptionProcessor } from './transcription.processor';
+import { AudioChunkerService } from './chunking/audio-chunker.service';
 
 @Module({
   imports: [StorageModule, QueueModule],
@@ -21,6 +22,7 @@ import { TranscriptionProcessor } from './transcription.processor';
     },
     OpenAiConfig,
     TranscriptionProcessor,
+    AudioChunkerService,
   ],
 })
 export class TranscriptionModule {}

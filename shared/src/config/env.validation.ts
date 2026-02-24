@@ -8,7 +8,7 @@ export class SharedEnvironmentVariables {
 
   @IsOptional()
   @IsString()
-  STORAGE_PATH: string = './uploads';
+  STORAGE_PATH: string = '../uploads';
 
   @IsOptional()
   @IsString()

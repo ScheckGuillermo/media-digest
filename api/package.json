@@ -37,6 +37,9 @@
       "!**/*.interface.ts",
       "!**/*.dto.ts"
     ],
+    "setupFiles": [
+      "../../shared/src/testing/jest-silence-logger.ts"
+    ],
     "coverageDirectory": "../coverage",
     "testEnvironment": "node"
   },

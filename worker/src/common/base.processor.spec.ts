@@ -78,10 +78,6 @@ describe('BaseProcessor', () => {
     };
 
     processor = new TestProcessor(prisma as unknown as PrismaService);
-
-    jest.spyOn(Logger.prototype, 'log').mockImplementation();
-    jest.spyOn(Logger.prototype, 'warn').mockImplementation();
-    jest.spyOn(Logger.prototype, 'error').mockImplementation();
   });
 
   describe('RETRY_OPTIONS', () => {

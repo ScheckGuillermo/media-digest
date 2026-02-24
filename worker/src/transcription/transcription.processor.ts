@@ -1,6 +1,7 @@
 import { Inject, Logger } from '@nestjs/common';
 import { Processor, InjectQueue } from '@nestjs/bullmq';
 import { Job, Queue } from 'bullmq';
+import * as fs from 'fs/promises';
 import {
   PrismaService,
   StorageService,
@@ -13,8 +14,14 @@ import {
 import { BaseProcessor, RETRY_OPTIONS } from '../common/base.processor';
 import {
   TranscriptionProvider,
+  TranscriptionResult,
   TRANSCRIPTION_PROVIDER,
 } from './providers/transcription-provider.interface';
+import { AudioChunkerService } from './chunking/audio-chunker.service';
+import {
+  mergeTranscriptionResults,
+  ChunkTranscription,
+} from './chunking/merge-results';
 
 @Processor(TRANSCRIPTION_QUEUE)
 export class TranscriptionProcessor extends BaseProcessor {
@@ -27,6 +34,7 @@ export class TranscriptionProcessor extends BaseProcessor {
     private readonly transcription: TranscriptionProvider,
     @InjectQueue(SUMMARIZATION_QUEUE)
     private readonly summarizationQueue: Queue,
+    private readonly chunker: AudioChunkerService,
   ) {
     super(prisma);
   }
@@ -38,10 +46,17 @@ export class TranscriptionProcessor extends BaseProcessor {
     const media = await this.findMediaOrFail(mediaId);
     this.requireStoragePath(media);
 
-    const buffer = await this.storage.download(media.storagePath);
     await this.updateStatus(mediaId, 'TRANSCRIBING');
 
-    const result = await this.transcription.transcribe(buffer, media.mimeType);
+    const result =
+      media.size <= this.transcription.maxFileSize()
+        ? await this.transcribeDirect(media.storagePath, media.mimeType)
+        : await this.transcribeChunked(
+            media.storagePath,
+            media.mimeType,
+            mediaId,
+          );
+
     await this.persistTranscription(mediaId, result);
 
     await this.summarizationQueue.add(
@@ -61,5 +76,42 @@ export class TranscriptionProcessor extends BaseProcessor {
       segments: result.segments?.length ?? 0,
       provider: result.provider,
     };
+  }
+
+  private async transcribeDirect(
+    storagePath: string,
+    mimeType: string,
+  ): Promise<TranscriptionResult> {
+    const buffer = await this.storage.download(storagePath);
+    return this.transcription.transcribe(buffer, mimeType);
+  }
+
+  private async transcribeChunked(
+    storagePath: string,
+    mimeType: string,
+    mediaId: string,
+  ): Promise<TranscriptionResult> {
+    const filePath = this.storage.getFilePath(storagePath);
+    const maxChunkBytes = this.transcription.maxFileSize();
+
+    this.logger.log(
+      `File exceeds provider limit, chunking media ${mediaId}`,
+    );
+
+    const chunks = await this.chunker.split(filePath, maxChunkBytes, mimeType);
+
+    try {
+      const chunkResults: ChunkTranscription[] = [];
+
+      for (const chunk of chunks) {
+        const buffer = await fs.readFile(chunk.path);
+        const result = await this.transcription.transcribe(buffer, 'audio/ogg');
+        chunkResults.push({ result, startTime: chunk.startTime });
+      }
+
+      return mergeTranscriptionResults(chunkResults);
+    } finally {
+      await this.chunker.cleanup(chunks);
+    }
   }
 }

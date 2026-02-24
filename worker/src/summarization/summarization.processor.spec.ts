@@ -1,4 +1,3 @@
-import { Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Job } from 'bullmq';
 import { PrismaService } from '@mediadigest/shared';
@@ -60,10 +59,6 @@ describe('SummarizationProcessor', () => {
     }).compile();
 
     processor = module.get(SummarizationProcessor);
-
-    jest.spyOn(Logger.prototype, 'log').mockImplementation();
-    jest.spyOn(Logger.prototype, 'warn').mockImplementation();
-    jest.spyOn(Logger.prototype, 'error').mockImplementation();
   });
 
   function createMockJob<T>(data: T, overrides: Partial<Job> = {}): Job<T> {
