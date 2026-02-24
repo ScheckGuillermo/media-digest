@@ -98,6 +98,25 @@ describe('LocalStorageProvider', () => {
     });
   });
 
+  describe('getFilePath', () => {
+    it('should return the absolute path for a valid relative path', () => {
+      const result = provider.getFilePath('abc123.mp3');
+      expect(result).toBe(path.join(tempDir, 'abc123.mp3'));
+    });
+
+    it('should reject paths containing ".."', () => {
+      expect(() => provider.getFilePath('../etc/passwd')).toThrow(
+        'Path traversal is not allowed',
+      );
+    });
+
+    it('should reject absolute paths', () => {
+      expect(() => provider.getFilePath('/etc/passwd')).toThrow(
+        'Absolute paths are not allowed',
+      );
+    });
+  });
+
   describe('validatePath', () => {
     it('should reject paths containing ".."', async () => {
       await expect(provider.download('../etc/passwd')).rejects.toThrow(

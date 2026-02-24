@@ -12,6 +12,7 @@ export interface TranscriptionProvider {
     mimeType: string,
   ): Promise<TranscriptionResult>;
   supportedFormats(): string[];
+  maxFileSize(): number;
 }
 
 export const TRANSCRIPTION_PROVIDER = Symbol('TRANSCRIPTION_PROVIDER');

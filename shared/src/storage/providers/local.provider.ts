@@ -50,6 +50,11 @@ export class LocalStorageProvider implements StorageProvider {
     }
   }
 
+  getFilePath(relativePath: string): string {
+    this.validatePath(relativePath);
+    return path.join(this.basePath, relativePath);
+  }
+
   private validatePath(relativePath: string): void {
     if (path.isAbsolute(relativePath)) {
       throw new Error('Absolute paths are not allowed');

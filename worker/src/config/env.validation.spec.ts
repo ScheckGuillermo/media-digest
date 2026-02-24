@@ -17,7 +17,7 @@ describe('worker env validation', () => {
     expect(result.OPENAI_TRANSCRIPTION_MODEL).toBe('whisper-1');
     expect(result.ANTHROPIC_MODEL).toBe('claude-haiku-4-5-20251001');
     // Shared defaults
-    expect(result.STORAGE_PATH).toBe('./uploads');
+    expect(result.STORAGE_PATH).toBe('../uploads');
     expect(result.REDIS_HOST).toBe('localhost');
     expect(result.REDIS_PORT).toBe(6379);
   });

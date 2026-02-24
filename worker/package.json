@@ -29,6 +29,9 @@
       "!**/*.module.ts",
       "!worker.ts"
     ],
+    "setupFiles": [
+      "../../shared/src/testing/jest-silence-logger.ts"
+    ],
     "coverageDirectory": "../coverage",
     "testEnvironment": "node"
   },
@@ -41,11 +44,13 @@
     "@nestjs/core": "^10.4.0",
     "bullmq": "^5.70.0",
     "class-validator": "^0.14.1",
+    "fluent-ffmpeg": "^2.1.3",
     "openai": "^6.21.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1"
   },
   "devDependencies": {
+    "@types/fluent-ffmpeg": "^2.1.28",
     "@types/jest": "^30.0.0",
     "@types/node": "^20.14.0",
     "@typescript-eslint/eslint-plugin": "^7.18.0",

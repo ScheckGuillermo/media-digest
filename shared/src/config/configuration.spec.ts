@@ -19,7 +19,7 @@ describe('configuration (shared)', () => {
     const config = configuration();
 
     expect(config.database.url).toBeUndefined();
-    expect(config.storage.path).toBe('./uploads');
+    expect(config.storage.path).toBe('../uploads');
     expect(config.redis.host).toBe('localhost');
     expect(config.redis.port).toBe(6379);
   });

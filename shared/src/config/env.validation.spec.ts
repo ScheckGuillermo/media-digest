@@ -11,7 +11,7 @@ describe('shared env validation', () => {
     const result = validate(requiredVars);
 
     expect(result.DATABASE_URL).toBe(requiredVars.DATABASE_URL);
-    expect(result.STORAGE_PATH).toBe('./uploads');
+    expect(result.STORAGE_PATH).toBe('../uploads');
     expect(result.REDIS_HOST).toBe('localhost');
     expect(result.REDIS_PORT).toBe(6379);
   });

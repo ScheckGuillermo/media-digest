@@ -65,6 +65,10 @@ export class OpenAiProvider implements TranscriptionProvider {
   }
 
   supportedFormats(): string[] {
-    return ['audio/mpeg', 'audio/wav', 'audio/ogg', 'audio/mp4'];
+    return ['audio/mpeg', 'audio/wav', 'audio/ogg', 'audio/mp4', 'video/mp4', 'video/webm'];
+  }
+
+  maxFileSize(): number {
+    return this.openAiConfig.modelCapabilities.maxUploadBytes;
   }
 }

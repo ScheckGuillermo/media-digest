@@ -49,6 +49,8 @@ CMD ["node", "api/dist/main"]
 # --- Worker target ---
 FROM node:20-alpine AS worker
 
+RUN apk add --no-cache ffmpeg
+
 WORKDIR /app
 
 COPY --from=builder /app/node_modules ./node_modules

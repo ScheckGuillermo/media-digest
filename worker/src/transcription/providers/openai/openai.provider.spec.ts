@@ -140,8 +140,8 @@ describe('OpenAiProvider', () => {
 
     it('should throw for unsupported MIME type', async () => {
       await expect(
-        provider.transcribe(validBuffer, 'video/mp4'),
-      ).rejects.toThrow('Unsupported audio format: video/mp4');
+        provider.transcribe(validBuffer, 'audio/flac'),
+      ).rejects.toThrow('Unsupported audio format: audio/flac');
     });
 
     it('should throw when model is unsupported', async () => {
@@ -171,6 +171,8 @@ describe('OpenAiProvider', () => {
         ['audio/wav', 'wav'],
         ['audio/ogg', 'ogg'],
         ['audio/mp4', 'm4a'],
+        ['video/mp4', 'mp4'],
+        ['video/webm', 'webm'],
       ];
 
       for (const [mime, ext] of mimeExtMap) {
@@ -235,13 +237,21 @@ describe('OpenAiProvider', () => {
   });
 
   describe('supportedFormats', () => {
-    it('should return supported MIME types', () => {
+    it('should return supported audio and video MIME types', () => {
       expect(provider.supportedFormats()).toEqual([
         'audio/mpeg',
         'audio/wav',
         'audio/ogg',
         'audio/mp4',
+        'video/mp4',
+        'video/webm',
       ]);
+    });
+  });
+
+  describe('maxFileSize', () => {
+    it('should return the model maxUploadBytes', () => {
+      expect(provider.maxFileSize()).toBe(25 * 1024 * 1024);
     });
   });
 });

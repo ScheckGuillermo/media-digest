@@ -148,7 +148,7 @@ All endpoints prefixed with `/api`:
 - **Error Format**: Standardized via `HttpExceptionFilter` with timestamp and path
 - **Worker Error Handling**: Providers let SDK errors propagate naturally. `BaseProcessor.onFailed` catches exhausted retries and marks media as `FAILED` with the error message.
 - **Naming**: kebab-case for files, PascalCase for classes, camelCase for methods/variables
-- **Tests**: Jest with `*.spec.ts` files alongside source files. All providers, services, controllers, and common utilities have tests.
+- **Tests**: Jest with `*.spec.ts` files alongside source files. All providers, services, controllers, and common utilities have tests. NestJS Logger is silenced globally via `shared/src/testing/jest-silence-logger.ts` (referenced in each package's jest `setupFiles`). Don't mock Logger manually in tests — it's already done.
 
 ## Environment Variables
 

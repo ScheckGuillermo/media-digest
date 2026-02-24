@@ -16,7 +16,7 @@ describe('api env validation', () => {
       'audio/mpeg,audio/wav,audio/ogg,audio/mp4,video/mp4,video/webm',
     );
     // Shared defaults
-    expect(result.STORAGE_PATH).toBe('./uploads');
+    expect(result.STORAGE_PATH).toBe('../uploads');
     expect(result.REDIS_HOST).toBe('localhost');
     expect(result.REDIS_PORT).toBe(6379);
   });

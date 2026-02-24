@@ -30,6 +30,9 @@
       "!**/index.ts",
       "!**/*.interface.ts"
     ],
+    "setupFiles": [
+      "<rootDir>/testing/jest-silence-logger.ts"
+    ],
     "coverageDirectory": "../coverage",
     "testEnvironment": "node"
   },
