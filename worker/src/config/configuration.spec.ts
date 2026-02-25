@@ -9,6 +9,7 @@ describe('configuration (worker)', () => {
     delete process.env.OPENAI_TRANSCRIPTION_MODEL;
     delete process.env.ANTHROPIC_API_KEY;
     delete process.env.ANTHROPIC_MODEL;
+    delete process.env.ANTHROPIC_MAX_TOKENS;
 
     const config = configuration();
 
@@ -16,6 +17,7 @@ describe('configuration (worker)', () => {
     expect(config.openai.transcriptionModel).toBe('whisper-1');
     expect(config.anthropic.apiKey).toBeUndefined();
     expect(config.anthropic.model).toBe('claude-haiku-4-5-20251001');
+    expect(config.anthropic.maxTokens).toBe(8192);
   });
 
   it('should read OPENAI_API_KEY and OPENAI_TRANSCRIPTION_MODEL from env', () => {
@@ -28,13 +30,15 @@ describe('configuration (worker)', () => {
     expect(config.openai.transcriptionModel).toBe('gpt-4o-transcribe');
   });
 
-  it('should read ANTHROPIC_API_KEY and ANTHROPIC_MODEL from env', () => {
+  it('should read ANTHROPIC_API_KEY, ANTHROPIC_MODEL, and ANTHROPIC_MAX_TOKENS from env', () => {
     process.env.ANTHROPIC_API_KEY = 'sk-ant-test-key';
     process.env.ANTHROPIC_MODEL = 'claude-sonnet-4-5-20250514';
+    process.env.ANTHROPIC_MAX_TOKENS = '16384';
 
     const config = configuration();
 
     expect(config.anthropic.apiKey).toBe('sk-ant-test-key');
     expect(config.anthropic.model).toBe('claude-sonnet-4-5-20250514');
+    expect(config.anthropic.maxTokens).toBe(16384);
   });
 });

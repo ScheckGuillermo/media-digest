@@ -27,7 +27,7 @@ export class ClaudeProvider implements SummarizationProvider {
 
     const response = await this.client.messages.create({
       model: this.claudeConfig.model,
-      max_tokens: 4096,
+      max_tokens: this.claudeConfig.maxTokens,
       system: systemPrompt,
       tools: [SUMMARY_TOOL],
       tool_choice: { type: 'tool', name: 'save_summary' },

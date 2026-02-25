@@ -20,11 +20,13 @@ function createMockClient(): Anthropic {
 function createConfig(
   apiKey = 'sk-ant-test-key',
   model = 'claude-haiku-4-5-20251001',
+  maxTokens = 8192,
 ): ClaudeConfig {
   const configService = {
     get: jest.fn().mockImplementation((key: string) => {
       if (key === 'anthropic.apiKey') return apiKey;
       if (key === 'anthropic.model') return model;
+      if (key === 'anthropic.maxTokens') return maxTokens;
       return undefined;
     }),
   } as unknown as ConfigService;
@@ -89,7 +91,7 @@ describe('ClaudeProvider', () => {
       expect(mockCreate).toHaveBeenCalledWith(
         expect.objectContaining({
           model: 'claude-haiku-4-5-20251001',
-          max_tokens: 4096,
+          max_tokens: 8192,
           tool_choice: { type: 'tool', name: 'save_summary' },
           messages: [
             {
