@@ -1,15 +1,8 @@
 import configuration from './configuration';
+import { withSavedEnv } from '@mediadigest/shared';
 
 describe('configuration (worker)', () => {
-  const originalEnv = process.env;
-
-  beforeEach(() => {
-    process.env = { ...originalEnv };
-  });
-
-  afterEach(() => {
-    process.env = originalEnv;
-  });
+  withSavedEnv();
 
   it('should return defaults when no env vars are set', () => {
     delete process.env.OPENAI_API_KEY;

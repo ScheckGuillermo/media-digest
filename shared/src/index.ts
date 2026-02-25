@@ -32,3 +32,6 @@ export type {
   TranscribeJobData,
   SummarizeJobData,
 } from './queue/queue.constants';
+
+// Testing utilities
+export * from './testing';

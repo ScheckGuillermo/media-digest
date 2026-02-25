@@ -1,7 +1,13 @@
 import { Logger } from '@nestjs/common';
-import { Job } from 'bullmq';
 import { Media, MediaStatus } from '@prisma/client';
-import { PrismaService } from '@mediadigest/shared';
+import {
+  PrismaService,
+  createMockPrismaService,
+  MockPrismaService,
+  createMockJob,
+  buildMediaFixture,
+  TEST_MEDIA_ID,
+} from '@mediadigest/shared';
 import { BaseProcessor, RETRY_OPTIONS } from './base.processor';
 
 // Concrete test subclass to test abstract BaseProcessor
@@ -46,36 +52,13 @@ class TestProcessor extends BaseProcessor {
 
 describe('BaseProcessor', () => {
   let processor: TestProcessor;
-  let prisma: {
-    media: Record<string, jest.Mock>;
-    transcription: Record<string, jest.Mock>;
-    summary: Record<string, jest.Mock>;
-  };
+  let prisma: MockPrismaService;
 
-  const mediaId = 'test-media-id';
-  const pendingMedia = {
-    id: mediaId,
-    filename: 'abc123-test.mp3',
-    originalName: 'test.mp3',
-    mimeType: 'audio/mpeg',
-    size: 1024,
-    status: 'PENDING',
-    storagePath: 'uploads/abc123-test.mp3',
-  };
+  const mediaId = TEST_MEDIA_ID;
+  const pendingMedia = buildMediaFixture();
 
   beforeEach(() => {
-    prisma = {
-      media: {
-        findUnique: jest.fn(),
-        update: jest.fn().mockResolvedValue({}),
-      },
-      transcription: {
-        upsert: jest.fn().mockResolvedValue({}),
-      },
-      summary: {
-        upsert: jest.fn().mockResolvedValue({}),
-      },
-    };
+    prisma = createMockPrismaService();
 
     processor = new TestProcessor(prisma as unknown as PrismaService);
   });
@@ -270,7 +253,7 @@ describe('BaseProcessor', () => {
 
   describe('onCompleted', () => {
     it('should log completion', () => {
-      const job = { id: 'job-1', name: 'transcribe' } as unknown as Job;
+      const job = createMockJob({}, { name: 'transcribe' });
 
       processor.onCompleted(job);
 
@@ -281,22 +264,11 @@ describe('BaseProcessor', () => {
   });
 
   describe('onFailed', () => {
-    function createMockJob(overrides: Partial<Job> = {}): Job {
-      return {
-        id: 'job-1',
-        name: 'transcribe',
-        data: { mediaId },
-        attemptsMade: 1,
-        opts: { attempts: 3 },
-        ...overrides,
-      } as unknown as Job;
-    }
-
     it('should mark media as FAILED when all retries exhausted', () => {
-      const job = createMockJob({
-        attemptsMade: 3,
-        opts: { attempts: 3 },
-      } as Partial<Job>);
+      const job = createMockJob(
+        { mediaId },
+        { name: 'transcribe', attemptsMade: 3, opts: { attempts: 3 } },
+      );
       const error = new Error('Service unavailable');
 
       processor.onFailed(job, error);
@@ -311,10 +283,10 @@ describe('BaseProcessor', () => {
     });
 
     it('should not mark media as FAILED on intermediate retry', () => {
-      const job = createMockJob({
-        attemptsMade: 1,
-        opts: { attempts: 3 },
-      } as Partial<Job>);
+      const job = createMockJob(
+        { mediaId },
+        { name: 'transcribe', attemptsMade: 1, opts: { attempts: 3 } },
+      );
       const error = new Error('Temporary failure');
 
       processor.onFailed(job, error);

@@ -1,16 +1,9 @@
 import configuration from './configuration';
 import { version as pkgVersion } from '../../package.json';
+import { withSavedEnv } from '@mediadigest/shared';
 
 describe('configuration (api)', () => {
-  const originalEnv = process.env;
-
-  beforeEach(() => {
-    process.env = { ...originalEnv };
-  });
-
-  afterEach(() => {
-    process.env = originalEnv;
-  });
+  withSavedEnv();
 
   it('should return defaults when no env vars are set', () => {
     delete process.env.PORT;

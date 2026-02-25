@@ -1,22 +1,26 @@
 import { HttpStatus } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { Response } from 'express';
 import { HealthController } from './health.controller';
-import { PrismaService } from '@mediadigest/shared';
+import {
+  PrismaService,
+  createMockPrismaService,
+  MockPrismaService,
+  createMockConfigService,
+} from '@mediadigest/shared';
 
 describe('HealthController', () => {
   let controller: HealthController;
-  let prisma: { $queryRaw: jest.Mock };
-  let config: { get: jest.Mock };
+  let prisma: MockPrismaService;
   let res: { status: jest.Mock<void, [number]> };
 
   beforeEach(() => {
-    prisma = { $queryRaw: jest.fn().mockResolvedValue([{ '?column?': 1 }]) };
-    config = { get: jest.fn().mockReturnValue('0.1.0') };
+    prisma = createMockPrismaService();
+    prisma.$queryRaw.mockResolvedValue([{ '?column?': 1 }]);
+    const config = createMockConfigService({ version: '0.1.0' });
     res = { status: jest.fn() };
     controller = new HealthController(
       prisma as unknown as PrismaService,
-      config as unknown as ConfigService,
+      config,
     );
   });
 
@@ -57,7 +61,6 @@ describe('HealthController', () => {
     const result = await controller.check(res as unknown as Response);
 
     expect(result.version).toBe('0.1.0');
-    expect(config.get).toHaveBeenCalledWith('version');
   });
 
   it('should include uptime and version when DB is down', async () => {
