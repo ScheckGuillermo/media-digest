@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { FileValidationPipe } from './file-validation.pipe';
+import { createMockConfigService, createMockMulterFile } from '@mediadigest/shared';
 
 describe('FileValidationPipe', () => {
   let pipe: FileValidationPipe;
@@ -8,26 +8,17 @@ describe('FileValidationPipe', () => {
   const allowedMimeTypes = ['audio/mpeg', 'audio/wav'];
 
   beforeEach(() => {
-    const config = {
-      get: jest.fn((key: string) => {
-        if (key === 'upload.maxFileSize') return maxFileSize;
-        if (key === 'upload.allowedMimeTypes') return allowedMimeTypes;
-      }),
-    } as unknown as ConfigService;
+    const config = createMockConfigService({
+      'upload.maxFileSize': maxFileSize,
+      'upload.allowedMimeTypes': allowedMimeTypes,
+    });
 
     pipe = new FileValidationPipe(config);
   });
 
   const createFile = (
     overrides: Partial<Express.Multer.File> = {},
-  ): Express.Multer.File =>
-    ({
-      originalname: 'test.mp3',
-      mimetype: 'audio/mpeg',
-      size: 512,
-      buffer: Buffer.from('test'),
-      ...overrides,
-    }) as Express.Multer.File;
+  ): Express.Multer.File => createMockMulterFile(overrides);
 
   it('should return the file when valid', () => {
     const file = createFile();

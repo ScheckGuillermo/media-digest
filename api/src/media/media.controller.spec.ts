@@ -3,13 +3,18 @@ import { ConfigService } from '@nestjs/config';
 import { NotFoundException } from '@nestjs/common';
 import { MediaController } from './media.controller';
 import { MediaService } from './media.service';
-import { StorageService } from '@mediadigest/shared';
+import {
+  StorageService,
+  createMockStorageService,
+  MockStorageService,
+  createMockConfigService,
+} from '@mediadigest/shared';
 import { ProcessingService } from '../processing/processing.service';
 
 describe('MediaController', () => {
   let controller: MediaController;
   let mediaService: Record<string, jest.Mock>;
-  let storageService: Record<string, jest.Mock>;
+  let storageService: MockStorageService;
   let processingService: Record<string, jest.Mock>;
 
   beforeEach(async () => {
@@ -20,21 +25,16 @@ describe('MediaController', () => {
       remove: jest.fn(),
     };
 
-    storageService = {
-      upload: jest.fn(),
-    };
+    storageService = createMockStorageService();
 
     processingService = {
       process: jest.fn(),
     };
 
-    const configService = {
-      get: jest.fn((key: string) => {
-        if (key === 'upload.maxFileSize') return 104857600;
-        if (key === 'upload.allowedMimeTypes')
-          return ['audio/mpeg', 'audio/wav'];
-      }),
-    };
+    const configService = createMockConfigService({
+      'upload.maxFileSize': 104857600,
+      'upload.allowedMimeTypes': ['audio/mpeg', 'audio/wav'],
+    });
 
     const module = await Test.createTestingModule({
       controllers: [MediaController],

@@ -1,15 +1,8 @@
 import configuration from './configuration';
+import { withSavedEnv } from '../testing/env-helper';
 
 describe('configuration (shared)', () => {
-  const originalEnv = process.env;
-
-  beforeEach(() => {
-    process.env = { ...originalEnv };
-  });
-
-  afterEach(() => {
-    process.env = originalEnv;
-  });
+  withSavedEnv();
 
   it('should return defaults when no env vars are set', () => {
     delete process.env.STORAGE_PATH;

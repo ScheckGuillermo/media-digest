@@ -149,6 +149,17 @@ All endpoints prefixed with `/api`:
 - **Worker Error Handling**: Providers let SDK errors propagate naturally. `BaseProcessor.onFailed` catches exhausted retries and marks media as `FAILED` with the error message.
 - **Naming**: kebab-case for files, PascalCase for classes, camelCase for methods/variables
 - **Tests**: Jest with `*.spec.ts` files alongside source files. All providers, services, controllers, and common utilities have tests. NestJS Logger is silenced globally via `shared/src/testing/jest-silence-logger.ts` (referenced in each package's jest `setupFiles`). Don't mock Logger manually in tests — it's already done.
+- **Shared Testing Utilities**: `shared/src/testing/` contains reusable mock factories and fixtures used across all packages. **Always use these instead of creating inline mocks**:
+  - `createMockPrismaService()` / `MockPrismaService` — typed PrismaService mock (no `as unknown as` casts needed)
+  - `createMockJob<T>(data, overrides)` — BullMQ Job mock
+  - `createMockQueue()` / `MockQueue` — BullMQ Queue mock
+  - `createMockStorageService()` / `MockStorageService` — StorageService mock
+  - `createMockConfigService(values)` — ConfigService mock with key-value lookup
+  - `createMockMulterFile(overrides)` — Express.Multer.File mock
+  - `buildMediaFixture(overrides)` / `TEST_MEDIA_ID` — domain object fixture
+  - `buildTranscriptionResult(overrides)` / `buildSummarizationResult(overrides)` — result fixtures
+  - `withSavedEnv()` — saves/restores `process.env` in beforeEach/afterEach
+  - Import from `@mediadigest/shared` in api/worker tests. For shared package tests that involve `process.env`, import `withSavedEnv` directly from `../testing/env-helper` to avoid the barrel pulling in `@prisma/client` (which triggers `.env` loading).
 
 ## Environment Variables
 
@@ -182,7 +193,8 @@ All required variables are validated at startup via `class-validator`. Missing o
 - Health check with DB connectivity, uptime, and version
 - Bull Board UI at `/api/queues` showing transcription and summarization queues
 - Startup config validation
-- 21 test files across api, worker, and shared packages
+- 23 test suites across api, worker, and shared packages
+- Shared testing utilities in `shared/src/testing/` (mock factories, fixtures, env helpers)
 
 ### What's NOT implemented yet
 
@@ -231,7 +243,7 @@ docker-compose up -d db redis  # Start only PostgreSQL + Redis
 1. Check if there's a GitHub Issue for the task
 2. The provider pattern means: implement the interface, register it in the module with a symbol token, inject it in the processor
 3. Add error handling that updates `Media.errorMessage` and `Media.status = FAILED`
-4. Write tests alongside implementation (see existing `*.spec.ts` files for patterns)
+4. Write tests alongside implementation — use shared mock factories from `shared/src/testing/` (see existing `*.spec.ts` files for patterns)
 5. Providers should let SDK errors propagate — `BaseProcessor.onFailed` handles retry exhaustion and marks media as FAILED
 
 ## Context for AI Assistants

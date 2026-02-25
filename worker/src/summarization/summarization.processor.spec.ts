@@ -1,27 +1,26 @@
 import { Test } from '@nestjs/testing';
-import { Job } from 'bullmq';
-import { PrismaService } from '@mediadigest/shared';
+import {
+  PrismaService,
+  createMockPrismaService,
+  MockPrismaService,
+  createMockJob,
+  buildMediaFixture,
+  buildSummarizationResult,
+  TEST_MEDIA_ID,
+} from '@mediadigest/shared';
+import { MediaStatus } from '@prisma/client';
 import { SUMMARIZATION_PROVIDER } from './providers/summarization-provider.interface';
 import { SummarizationProcessor } from './summarization.processor';
 
 describe('SummarizationProcessor', () => {
   let processor: SummarizationProcessor;
-  let prisma: {
-    media: Record<string, jest.Mock>;
-    summary: Record<string, jest.Mock>;
-  };
+  let prisma: MockPrismaService;
   let summarization: { summarize: jest.Mock };
 
-  const mediaId = 'test-media-id';
+  const mediaId = TEST_MEDIA_ID;
 
   const mediaWithTranscription = {
-    id: mediaId,
-    filename: 'abc123-test.mp3',
-    originalName: 'test.mp3',
-    mimeType: 'audio/mpeg',
-    size: 1024,
-    status: 'TRANSCRIBING',
-    storagePath: 'uploads/abc123-test.mp3',
+    ...buildMediaFixture({ status: MediaStatus.TRANSCRIBING }),
     transcription: {
       id: 'trans-1',
       mediaId,
@@ -29,24 +28,10 @@ describe('SummarizationProcessor', () => {
     },
   };
 
-  const summarizationResult = {
-    text: 'Summary of the transcription.',
-    keyPoints: ['Key point 1'],
-    actionItems: ['Action item 1'],
-    provider: 'claude',
-    promptVersion: '1.0.0',
-  };
+  const summarizationResult = buildSummarizationResult();
 
   beforeEach(async () => {
-    prisma = {
-      media: {
-        findUnique: jest.fn(),
-        update: jest.fn().mockResolvedValue({}),
-      },
-      summary: {
-        upsert: jest.fn().mockResolvedValue({}),
-      },
-    };
+    prisma = createMockPrismaService();
 
     summarization = { summarize: jest.fn() };
 
@@ -60,17 +45,6 @@ describe('SummarizationProcessor', () => {
 
     processor = module.get(SummarizationProcessor);
   });
-
-  function createMockJob<T>(data: T, overrides: Partial<Job> = {}): Job<T> {
-    return {
-      id: 'job-1',
-      name: 'summarize',
-      data,
-      attemptsMade: 1,
-      opts: { attempts: 3 },
-      ...overrides,
-    } as unknown as Job<T>;
-  }
 
   describe('process', () => {
     it('should summarize and mark as COMPLETED', async () => {
@@ -146,7 +120,7 @@ describe('SummarizationProcessor', () => {
     it('should mark media as FAILED when all retries exhausted', () => {
       const job = createMockJob(
         { mediaId },
-        { attemptsMade: 3, opts: { attempts: 3 } } as Partial<Job>,
+        { attemptsMade: 3, opts: { attempts: 3 } } ,
       );
       const error = new Error('Service unavailable');
 
@@ -164,7 +138,7 @@ describe('SummarizationProcessor', () => {
     it('should not mark media as FAILED on intermediate retry', () => {
       const job = createMockJob(
         { mediaId },
-        { attemptsMade: 1, opts: { attempts: 3 } } as Partial<Job>,
+        { attemptsMade: 1, opts: { attempts: 3 } } ,
       );
       const error = new Error('Temporary failure');
 

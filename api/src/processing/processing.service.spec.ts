@@ -4,14 +4,16 @@ import { ProcessingService } from './processing.service';
 import {
   TRANSCRIPTION_QUEUE,
   TRANSCRIBE_JOB,
+  createMockQueue,
+  MockQueue,
 } from '@mediadigest/shared';
 
 describe('ProcessingService', () => {
   let service: ProcessingService;
-  let queue: { add: jest.Mock };
+  let queue: MockQueue;
 
   beforeEach(async () => {
-    queue = { add: jest.fn() };
+    queue = createMockQueue();
 
     const module = await Test.createTestingModule({
       providers: [

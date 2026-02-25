@@ -1,11 +1,20 @@
 import { Test } from '@nestjs/testing';
 import { getQueueToken } from '@nestjs/bullmq';
-import { Job } from 'bullmq';
 import {
   PrismaService,
   StorageService,
   SUMMARIZATION_QUEUE,
   SUMMARIZE_JOB,
+  createMockPrismaService,
+  MockPrismaService,
+  createMockStorageService,
+  MockStorageService,
+  createMockQueue,
+  MockQueue,
+  createMockJob,
+  buildMediaFixture,
+  buildTranscriptionResult,
+  TEST_MEDIA_ID,
 } from '@mediadigest/shared';
 import { TRANSCRIPTION_PROVIDER } from './providers/transcription-provider.interface';
 import { TranscriptionProcessor } from './transcription.processor';
@@ -19,65 +28,35 @@ import * as fs from 'fs/promises';
 
 describe('TranscriptionProcessor', () => {
   let processor: TranscriptionProcessor;
-  let prisma: {
-    media: Record<string, jest.Mock>;
-    transcription: Record<string, jest.Mock>;
-  };
-  let storage: { download: jest.Mock; getFilePath: jest.Mock };
+  let prisma: MockPrismaService;
+  let storage: MockStorageService;
   let transcription: {
     transcribe: jest.Mock;
     maxFileSize: jest.Mock;
   };
-  let summarizationQueue: { add: jest.Mock };
+  let summarizationQueue: MockQueue;
   let chunker: { split: jest.Mock; cleanup: jest.Mock };
 
-  const mediaId = 'test-media-id';
+  const mediaId = TEST_MEDIA_ID;
 
-  const smallMedia = {
-    id: mediaId,
-    filename: 'abc123-test.mp3',
-    originalName: 'test.mp3',
-    mimeType: 'audio/mpeg',
-    size: 1024,
-    status: 'PENDING',
-    storagePath: 'uploads/abc123-test.mp3',
-  };
+  const smallMedia = buildMediaFixture();
 
-  const largeMedia = {
-    ...smallMedia,
+  const largeMedia = buildMediaFixture({
     size: 30 * 1024 * 1024, // 30 MB — exceeds 25 MB limit
-  };
+  });
 
-  const transcriptionResult = {
-    text: 'Hello world',
-    provider: 'openAi',
-    language: 'en',
-    duration: 10.5,
-    segments: [{ start: 0, end: 10.5, text: 'Hello world' }],
-  };
+  const transcriptionResult = buildTranscriptionResult();
 
   beforeEach(async () => {
     jest.clearAllMocks();
 
-    prisma = {
-      media: {
-        findUnique: jest.fn(),
-        update: jest.fn().mockResolvedValue({}),
-      },
-      transcription: {
-        upsert: jest.fn().mockResolvedValue({}),
-      },
-    };
-
-    storage = {
-      download: jest.fn(),
-      getFilePath: jest.fn(),
-    };
+    prisma = createMockPrismaService();
+    storage = createMockStorageService();
     transcription = {
       transcribe: jest.fn(),
       maxFileSize: jest.fn().mockReturnValue(25 * 1024 * 1024),
     };
-    summarizationQueue = { add: jest.fn() };
+    summarizationQueue = createMockQueue();
     chunker = {
       split: jest.fn(),
       cleanup: jest.fn().mockResolvedValue(undefined),
@@ -99,17 +78,6 @@ describe('TranscriptionProcessor', () => {
 
     processor = module.get(TranscriptionProcessor);
   });
-
-  function createMockJob<T>(data: T, overrides: Partial<Job> = {}): Job<T> {
-    return {
-      id: 'job-1',
-      name: 'transcribe',
-      data,
-      attemptsMade: 1,
-      opts: { attempts: 3 },
-      ...overrides,
-    } as unknown as Job<T>;
-  }
 
   describe('process — direct path (small files)', () => {
     it('should transcribe and enqueue summarize job', async () => {
@@ -284,7 +252,7 @@ describe('TranscriptionProcessor', () => {
     it('should mark media as FAILED when all retries exhausted', () => {
       const job = createMockJob(
         { mediaId },
-        { attemptsMade: 3, opts: { attempts: 3 } } as Partial<Job>,
+        { attemptsMade: 3, opts: { attempts: 3 } },
       );
       const error = new Error('Service unavailable');
 

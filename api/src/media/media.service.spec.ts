@@ -1,28 +1,24 @@
 import { Test } from '@nestjs/testing';
 import { MediaService } from './media.service';
-import { PrismaService, StorageService } from '@mediadigest/shared';
+import {
+  PrismaService,
+  StorageService,
+  createMockPrismaService,
+  MockPrismaService,
+  createMockStorageService,
+  MockStorageService,
+} from '@mediadigest/shared';
 import { CreateMediaInput } from './dto/create-media.input';
 import { NotFoundException } from '@nestjs/common';
 
 describe('MediaService', () => {
   let service: MediaService;
-  let prisma: { media: Record<string, jest.Mock> };
-  let storage: { delete: jest.Mock };
+  let prisma: MockPrismaService;
+  let storage: MockStorageService;
 
   beforeEach(async () => {
-    prisma = {
-      media: {
-        create: jest.fn(),
-        findMany: jest.fn(),
-        count: jest.fn(),
-        findUnique: jest.fn(),
-        delete: jest.fn(),
-      },
-    };
-
-    storage = {
-      delete: jest.fn(),
-    };
+    prisma = createMockPrismaService();
+    storage = createMockStorageService();
 
     const module = await Test.createTestingModule({
       providers: [
