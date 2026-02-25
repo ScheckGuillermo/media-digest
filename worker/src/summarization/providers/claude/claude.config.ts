@@ -12,6 +12,10 @@ export class ClaudeConfig {
     );
   }
 
+  get maxTokens(): number {
+    return this.configService.get<number>('anthropic.maxTokens')!;
+  }
+
   get apiKey(): string {
     return this.configService.get<string>('anthropic.apiKey')!;
   }
