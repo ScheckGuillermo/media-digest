@@ -10,9 +10,10 @@ export interface TranscriptionProvider {
   transcribe(
     audioBuffer: Buffer,
     mimeType: string,
+    model?: string,
   ): Promise<TranscriptionResult>;
   supportedFormats(): string[];
-  maxFileSize(): number;
+  maxFileSize(model?: string): number;
 }
 
 export const TRANSCRIPTION_PROVIDER = Symbol('TRANSCRIPTION_PROVIDER');

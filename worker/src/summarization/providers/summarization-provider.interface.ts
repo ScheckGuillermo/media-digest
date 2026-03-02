@@ -2,6 +2,7 @@ export interface SummarizationOptions {
   maxLength?: number;
   extractActionItems?: boolean;
   extractKeyPoints?: boolean;
+  model?: string;
 }
 
 export interface SummarizationResult {

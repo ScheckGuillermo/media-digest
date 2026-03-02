@@ -162,6 +162,34 @@ describe('ClaudeProvider', () => {
 
       expect(mockCreate.mock.calls[0][0].model).toBe('claude-sonnet-4-5-20250514');
     });
+
+    it('should use model from options when provided', async () => {
+      mockCreate.mockResolvedValue(
+        createToolUseResponse({
+          text: 'Summary',
+          keyPoints: [],
+          actionItems: [],
+        }),
+      );
+
+      await provider.summarize(sampleText, { model: 'claude-sonnet-4-5-20250514' });
+
+      expect(mockCreate.mock.calls[0][0].model).toBe('claude-sonnet-4-5-20250514');
+    });
+
+    it('should use config default when options.model is undefined', async () => {
+      mockCreate.mockResolvedValue(
+        createToolUseResponse({
+          text: 'Summary',
+          keyPoints: [],
+          actionItems: [],
+        }),
+      );
+
+      await provider.summarize(sampleText, { model: undefined });
+
+      expect(mockCreate.mock.calls[0][0].model).toBe('claude-haiku-4-5-20251001');
+    });
   });
 
   describe('API error propagation', () => {

@@ -33,10 +33,21 @@ Expected: `"status": "ok"`, `"db": "ok"`.
 
 ```bash
 curl -s -X POST http://localhost:3000/api/media \
-  -F "file=@$HOME/Desktop/clase-test.mp3;type=audio/mpeg" | jq
+  -F "file=@$HOME/Desktop/clase-test.mp4;type=audio/mpeg" | jq
 ```
 
 > `type=audio/mpeg` is required — without it curl sends `application/octet-stream` and the API rejects it.
+
+With model selection (optional — omit to use env var defaults):
+
+```bash
+curl -s -X POST http://localhost:3000/api/media \
+  -F "file=@$HOME/Desktop/clase-test.mp3;type=audio/mpeg" \
+  -F "transcriptionModel=gpt-4o-transcribe" \
+  -F "summarizationModel=claude-haiku-4-5-20251001" | jq
+```
+
+> Supported transcription models: `whisper-1`, `gpt-4o-transcribe`. Supported summarization models: `claude-haiku-4-5-20251001`. Invalid values return a 400 validation error.
 
 Save the returned media ID:
 

@@ -29,7 +29,11 @@ export class SummarizationProcessor extends BaseProcessor {
 
     const summary = await this.summarization.summarize(
       media.transcription.text,
-      { extractActionItems: true, extractKeyPoints: true },
+      {
+        extractActionItems: true,
+        extractKeyPoints: true,
+        model: media.summarizationModel ?? undefined,
+      },
     );
     await this.persistSummary(mediaId, summary);
     await this.updateStatus(mediaId, 'COMPLETED');

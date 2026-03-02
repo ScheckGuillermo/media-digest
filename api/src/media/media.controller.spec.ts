@@ -60,7 +60,7 @@ describe('MediaController', () => {
     storageService.upload.mockResolvedValue('uploads/abc123-recording.mp3');
     mediaService.create.mockResolvedValue({ id: '1' });
 
-    const result = await controller.create(file);
+    const result = await controller.create(file, {});
 
     expect(storageService.upload).toHaveBeenCalledWith(
       file.buffer,
@@ -72,6 +72,8 @@ describe('MediaController', () => {
       mimeType: 'audio/mpeg',
       size: 1024,
       storagePath: 'uploads/abc123-recording.mp3',
+      transcriptionModel: undefined,
+      summarizationModel: undefined,
     });
     expect(result).toEqual({ id: '1' });
   });
@@ -87,9 +89,33 @@ describe('MediaController', () => {
     storageService.upload.mockResolvedValue('uploads/abc123-recording.mp3');
     mediaService.create.mockResolvedValue({ id: 'media-1' });
 
-    await controller.create(file);
+    await controller.create(file, {});
 
     expect(processingService.process).toHaveBeenCalledWith('media-1');
+  });
+
+  it('create() should pass model fields to service when provided', async () => {
+    const file = {
+      originalname: 'recording.mp3',
+      mimetype: 'audio/mpeg',
+      size: 1024,
+      buffer: Buffer.from('audio-data'),
+    } as Express.Multer.File;
+
+    storageService.upload.mockResolvedValue('uploads/abc123-recording.mp3');
+    mediaService.create.mockResolvedValue({ id: '1' });
+
+    await controller.create(file, {
+      transcriptionModel: 'gpt-4o-transcribe',
+      summarizationModel: 'claude-haiku-4-5-20251001',
+    });
+
+    expect(mediaService.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        transcriptionModel: 'gpt-4o-transcribe',
+        summarizationModel: 'claude-haiku-4-5-20251001',
+      }),
+    );
   });
 
   it('findAll() should parse string params to integers', async () => {

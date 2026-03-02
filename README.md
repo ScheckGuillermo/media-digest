@@ -7,8 +7,9 @@ Local media transcription and summarization pipeline. Upload audio/video files, 
 ## Features
 
 - **End-to-end pipeline**: Upload → Transcribe → Summarize, triggered automatically on upload
-- **Whisper transcription**: Supports `whisper-1` and `gpt-4o-transcribe` models with language detection and timestamped segments
+- **Whisper transcription**: Supports `whisper-1` and `gpt-4o-transcribe` models with language detection and timestamped segments. Large files are automatically chunked via ffmpeg.
 - **Claude summarization**: Structured output via tool-use with key points and action items
+- **Runtime model selection**: Override transcription and summarization models per request, with env var defaults as fallback
 - **Local-first**: Files stored on disk, processing runs on your machine
 - **Provider pattern**: Swap transcription or summarization backends without changing business logic
 - **Health check**: Database connectivity, uptime, and version reporting
@@ -66,7 +67,7 @@ All endpoints are prefixed with `/api`.
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `POST` | `/api/media` | Upload a media file (multipart) |
+| `POST` | `/api/media` | Upload a media file (multipart, optional: `transcriptionModel`, `summarizationModel`) |
 | `GET` | `/api/media` | List media (query: `skip`, `take`, `status`) |
 | `GET` | `/api/media/:id` | Get media detail with transcription and summary |
 | `DELETE` | `/api/media/:id` | Delete media, file, and associated data |
@@ -85,8 +86,8 @@ Configure in `api/.env` (see `api/.env.example` for template).
 | `STORAGE_PATH` | No | `./uploads` | Local file storage directory |
 | `MAX_FILE_SIZE` | No | `104857600` | Max upload size in bytes (100 MB) |
 | `ALLOWED_MIME_TYPES` | No | `audio/mpeg,audio/wav,audio/ogg,audio/mp4,video/mp4,video/webm` | Comma-separated allowed MIME types |
-| `OPENAI_TRANSCRIPTION_MODEL` | No | `whisper-1` | Transcription model (`whisper-1` or `gpt-4o-transcribe`) |
-| `ANTHROPIC_MODEL` | No | `claude-haiku-4-5-20251001` | Claude model for summarization |
+| `OPENAI_TRANSCRIPTION_MODEL` | No | `whisper-1` | Default transcription model (`whisper-1` or `gpt-4o-transcribe`), overridable per request |
+| `ANTHROPIC_MODEL` | No | `claude-haiku-4-5-20251001` | Default Claude model for summarization, overridable per request |
 | `REDIS_HOST` | No | `localhost` | Redis host for BullMQ |
 | `REDIS_PORT` | No | `6379` | Redis port for BullMQ |
 
@@ -110,10 +111,8 @@ Queue monitoring UI available at `http://localhost:3000/api/queues` (Bull Board)
 
 ## Future Plans
 
-- Large file support (chunked processing via ffmpeg)
 - Web UI (drag & drop interface)
 - Content-type aware summarization (meeting, lecture, podcast)
-- Runtime model selection for transcription and summarization
 - Additional transcription/summarization providers
 
 ## License

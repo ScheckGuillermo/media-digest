@@ -48,13 +48,16 @@ export class TranscriptionProcessor extends BaseProcessor {
 
     await this.updateStatus(mediaId, 'TRANSCRIBING');
 
+    const model = media.transcriptionModel ?? undefined;
+
     const result =
-      media.size <= this.transcription.maxFileSize()
-        ? await this.transcribeDirect(media.storagePath, media.mimeType)
+      media.size <= this.transcription.maxFileSize(model)
+        ? await this.transcribeDirect(media.storagePath, media.mimeType, model)
         : await this.transcribeChunked(
             media.storagePath,
             media.mimeType,
             mediaId,
+            model,
           );
 
     await this.persistTranscription(mediaId, result);
@@ -81,18 +84,20 @@ export class TranscriptionProcessor extends BaseProcessor {
   private async transcribeDirect(
     storagePath: string,
     mimeType: string,
+    model?: string,
   ): Promise<TranscriptionResult> {
     const buffer = await this.storage.download(storagePath);
-    return this.transcription.transcribe(buffer, mimeType);
+    return this.transcription.transcribe(buffer, mimeType, model);
   }
 
   private async transcribeChunked(
     storagePath: string,
     mimeType: string,
     mediaId: string,
+    model?: string,
   ): Promise<TranscriptionResult> {
     const filePath = this.storage.getFilePath(storagePath);
-    const maxChunkBytes = this.transcription.maxFileSize();
+    const maxChunkBytes = this.transcription.maxFileSize(model);
 
     this.logger.log(
       `File exceeds provider limit, chunking media ${mediaId}`,
@@ -105,7 +110,7 @@ export class TranscriptionProcessor extends BaseProcessor {
 
       for (const chunk of chunks) {
         const buffer = await fs.readFile(chunk.path);
-        const result = await this.transcription.transcribe(buffer, 'audio/ogg');
+        const result = await this.transcription.transcribe(buffer, 'audio/ogg', model);
         chunkResults.push({ result, startTime: chunk.startTime });
       }
 

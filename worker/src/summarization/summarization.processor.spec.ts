@@ -72,6 +72,7 @@ describe('SummarizationProcessor', () => {
       expect(summarization.summarize).toHaveBeenCalledWith('Hello world', {
         extractActionItems: true,
         extractKeyPoints: true,
+        model: undefined,
       });
 
       const expectedData = {
@@ -113,6 +114,23 @@ describe('SummarizationProcessor', () => {
       await expect(processor.process(job)).rejects.toThrow(
         `Media ${mediaId} has no transcription`,
       );
+    });
+
+    it('should pass summarizationModel from media to provider', async () => {
+      const mediaWithModel = {
+        ...mediaWithTranscription,
+        summarizationModel: 'claude-haiku-4-5-20251001',
+      };
+      prisma.media.findUnique.mockResolvedValue(mediaWithModel);
+      summarization.summarize.mockResolvedValue(summarizationResult);
+
+      await processor.process(createMockJob({ mediaId }));
+
+      expect(summarization.summarize).toHaveBeenCalledWith('Hello world', {
+        extractActionItems: true,
+        extractKeyPoints: true,
+        model: 'claude-haiku-4-5-20251001',
+      });
     });
   });
 

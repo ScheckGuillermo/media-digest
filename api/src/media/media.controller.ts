@@ -5,6 +5,7 @@ import {
   Delete,
   Param,
   Query,
+  Body,
   NotFoundException,
   UseInterceptors,
   UploadedFile,
@@ -15,6 +16,7 @@ import { StorageService } from '@mediadigest/shared';
 import { ProcessingService } from '../processing/processing.service';
 import { FileValidationPipe } from './pipes/file-validation.pipe';
 import { CreateMediaInput } from './dto/create-media.input';
+import { UploadMediaDto } from './dto/upload-media.dto';
 import * as path from 'path';
 
 @Controller('media')
@@ -29,6 +31,7 @@ export class MediaController {
   @UseInterceptors(FileInterceptor('file'))
   async create(
     @UploadedFile(FileValidationPipe) file: Express.Multer.File,
+    @Body() dto: UploadMediaDto,
   ) {
     const storagePath = await this.storageService.upload(
       file.buffer,
@@ -41,6 +44,8 @@ export class MediaController {
       mimeType: file.mimetype,
       size: file.size,
       storagePath,
+      transcriptionModel: dto.transcriptionModel,
+      summarizationModel: dto.summarizationModel,
     };
 
     const media = await this.mediaService.create(input);
