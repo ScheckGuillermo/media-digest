@@ -1,17 +1,21 @@
 {
   "name": "mediadigest",
+  "version": "2.0.0",
   "private": true,
   "workspaces": [
     "shared",
     "api",
-    "worker"
+    "worker",
+    "frontend"
   ],
   "scripts": {
-    "build": "npm run build -w shared && npm run build -w api && npm run build -w worker",
-    "build:shared": "npm run build -w shared",
-    "dev:api": "npm run start:dev -w api",
-    "dev:worker": "npm run start:dev -w worker",
-    "test": "npm test -w shared && npm test -w api && npm test -w worker",
-    "lint": "npm run lint -w shared && npm run lint -w api && npm run lint -w worker"
+    "build": "npm run build -w @mediadigest/shared && npm run build -w @mediadigest/api && npm run build -w @mediadigest/worker",
+    "build:shared": "npm run build -w @mediadigest/shared",
+    "build:frontend": "npm run build -w @mediadigest/frontend",
+    "dev:api": "npm run start:dev -w @mediadigest/api",
+    "dev:worker": "npm run start:dev -w @mediadigest/worker",
+    "dev:frontend": "npm run dev -w @mediadigest/frontend",
+    "test": "npm test -w @mediadigest/shared && npm test -w @mediadigest/api && npm test -w @mediadigest/worker",
+    "lint": "npm run lint -w @mediadigest/shared && npm run lint -w @mediadigest/api && npm run lint -w @mediadigest/worker && npm run lint -w @mediadigest/frontend"
   }
 }
