@@ -10,18 +10,19 @@ The tool solves a real problem: processing audio/video files locally by transcri
 
 ## What It Does
 
-1. User uploads audio/video file via REST API
+1. User uploads audio/video file via the web UI (drag & drop) or REST API
 2. System stores file locally with UUID-based naming
 3. API enqueues a BullMQ job for async processing
 4. Worker picks up the job: Whisper API transcribes audio → text (with language detection and segments)
 5. Worker picks up the next job: Claude API summarizes text → structured output with key points and action items
-6. User retrieves results via API
+6. User views results in the web UI — transcription with timestamps, summary with key points and action items
 
 ## Tech Stack
 
 | Layer | Technology |
 |-------|------------|
 | Framework | NestJS 10 |
+| Frontend | React 19 + Vite + Tailwind CSS v4 |
 | Language | TypeScript (strict mode) |
 | Database | PostgreSQL 16 |
 | ORM | Prisma |
@@ -63,9 +64,21 @@ mediadigest/
 │   ├── package.json
 │   └── tsconfig.json
 ├── shared/                  # Shared modules (Prisma, Storage, Queue, Config, Models)
-├── frontend/                # React web UI (placeholder)
+├── frontend/                # React SPA (Vite + Tailwind v4 + TanStack Query)
+│   ├── src/
+│   │   ├── main.tsx         # Entry point
+│   │   ├── app.tsx          # Router + QueryClient setup
+│   │   ├── index.css        # Tailwind v4 @theme (editorial dark palette)
+│   │   ├── types/           # Frontend-only types (Media, API response shapes)
+│   │   ├── api/             # fetch/XHR wrappers (client, media, health)
+│   │   ├── hooks/           # TanStack Query hooks (list, detail, upload, delete)
+│   │   ├── lib/             # Utilities (format helpers)
+│   │   ├── pages/           # Route pages (upload, media list, transcription, summary, 404)
+│   │   └── components/      # UI components (layout, shared, upload, media, transcription, summary)
+│   ├── Dockerfile           # Multi-stage: node build → nginx serve
+│   └── nginx.conf           # SPA fallback + /api proxy
 ├── package.json             # npm workspaces root
-├── docker-compose.yml       # PostgreSQL + Redis + API + Worker
+├── docker-compose.yml       # PostgreSQL + Redis + API + Worker + Frontend
 └── openspec/                # Project-wide design documents
 ```
 
@@ -85,7 +98,13 @@ mediadigest/
 
 7. **Prompt Versioning**: `PROMPT_VERSION` is stored on every `Summary` record, enabling future prompt migration tracking.
 
-8. **npm Workspaces Monorepo**: The repo uses npm workspaces with three packages: `api`, `worker`, and `shared`. Root `package.json` has convenience scripts. ESLint and tsconfig are per-package. The lockfile lives at root.
+8. **npm Workspaces Monorepo**: The repo uses npm workspaces with four packages: `api`, `worker`, `shared`, and `frontend`. Root `package.json` has convenience scripts. ESLint and tsconfig are per-package. The lockfile lives at root.
+
+9. **Frontend Types Independent**: The frontend defines its own TypeScript types for Media, Transcription, and Summary instead of importing from `@mediadigest/shared`. This avoids pulling Prisma and NestJS dependencies into the browser bundle.
+
+10. **Conditional Polling**: `useMediaDetail` hook uses TanStack Query's `refetchInterval` function — polls every 3s while status is processing, automatically stops on COMPLETED/FAILED.
+
+11. **XHR for Upload Progress**: `uploadMedia` uses `XMLHttpRequest` instead of `fetch` because the Fetch API lacks upload progress events.
 
 ## Processing Pipeline
 
@@ -180,10 +199,46 @@ All endpoints prefixed with `/api`:
 
 All required variables are validated at startup via `class-validator`. Missing or empty values prevent the app from starting.
 
-## Current State (v1.5.0)
+## Frontend Architecture
 
-**MVP complete.** The full backend pipeline is working end-to-end:
+React 19 SPA built with Vite, Tailwind CSS v4 (CSS-first config), TanStack Query v5, and React Router v7.
 
+### Routes
+
+| Path | Page | Description |
+|------|------|-------------|
+| `/` | UploadPage | Drag & drop upload with model selection and processing status polling |
+| `/media` | MediaListPage | Grid view with status filters, pagination, and delete confirmation |
+| `/media/:id/transcription` | TranscriptionPage | Timestamped transcript reader with segment hover highlights |
+| `/media/:id/summary` | SummaryPage | Markdown summary (react-markdown) with key points and action items sidebar |
+| `*` | NotFoundPage | 404 |
+
+### Key Frontend Patterns
+
+- **No barrel files** — direct imports per component
+- **No state management library** — `useState` + TanStack Query covers all state
+- **URL-driven pagination/filters** — `useSearchParams` makes state bookmarkable
+- **CSS-first Tailwind v4** — all theme tokens in `@theme` block in `index.css`, no config file
+- **Lazy-loaded pages** — `React.lazy` + `Suspense` per route
+- **Editorial dark mode** — Instrument Serif + DM Sans + JetBrains Mono, warm amber accents
+
+### Component Organization
+
+```
+frontend/src/components/
+├── layout/          # AppShell, NavBar, PageHeader
+├── shared/          # LoadingSkeleton, ErrorDisplay, EmptyState, ConfirmDialog, StatusBadge
+├── upload/          # DropZone, ModelSelector, UploadProgress, ProcessingStatus
+├── media/           # StatusFilter, MediaCard, MediaGrid, Pagination
+├── transcription/   # TranscriptReader
+└── summary/         # SummaryArticle, KeyPointsPanel, ActionItemsList
+```
+
+## Current State (v2.0.0)
+
+**Full-stack application.** Backend pipeline + web UI working end-to-end:
+
+### Backend
 - File upload with validation (MIME type, size, path traversal protection)
 - Local storage with UUID-based naming
 - Whisper transcription (two model options, language detection, segments)
@@ -199,9 +254,19 @@ All required variables are validated at startup via `class-validator`. Missing o
 - 23 test suites across api, worker, and shared packages
 - Shared testing utilities in `shared/src/testing/` (mock factories, fixtures, env helpers)
 
+### Frontend
+- Drag & drop file upload with client-side MIME type and size validation
+- Upload progress bar via XHR
+- Per-request model selection (transcription and summarization)
+- Real-time processing status with step indicator (polling via TanStack Query)
+- Media library with status filters, pagination, and delete with confirmation
+- Transcription reader with timestamped segments
+- Summary view with rendered markdown, key points panel, and action items list
+- Editorial dark-mode design with responsive layout (mobile → desktop)
+- Docker-ready (nginx multi-stage build with SPA fallback and API proxy)
+
 ### What's NOT implemented yet
 
-- Web UI
 - Content-type aware summarization (mechanism exists, hardcoded to `lecture`)
 
 ## Working on This Project
@@ -212,17 +277,21 @@ cp api/.env.example api/.env  # Add API keys
 docker-compose up -d db redis # Start PostgreSQL + Redis
 npm install                   # Install all workspace dependencies (from root)
 cd api && npx prisma migrate dev && cd ..
-npm run dev                   # Start API in watch mode
-npm run dev -w worker         # Start worker in another terminal
+npm run dev:api              # Start API in watch mode
+npm run dev:worker           # Start worker in another terminal
+npm run dev:frontend         # Start frontend dev server (Vite, port 5173)
 ```
 
 ### Useful Commands
 ```bash
 # From repository root (convenience scripts):
-npm run build              # Build API
-npm run lint               # Lint API
-npm test                   # Run API tests
-npm run dev                # Start API in dev mode
+npm run build              # Build backend (shared + api + worker)
+npm run build:frontend     # Build frontend
+npm run lint               # Lint all packages (shared + api + worker + frontend)
+npm test                   # Run all backend tests (shared + api + worker)
+npm run dev:api            # Start API in dev mode
+npm run dev:worker         # Start worker in dev mode
+npm run dev:frontend       # Start frontend dev server (port 5173, proxies /api → :3000)
 
 # From api/ directory (direct):
 npm run start:dev          # Start in watch mode
@@ -231,11 +300,16 @@ npx prisma studio          # Visual DB browser
 npx prisma migrate dev     # Run migrations
 
 # Worker:
-npm run start:dev -w worker   # Start worker in dev mode
-npm test -w worker             # Run worker tests
+npm run start:dev -w @mediadigest/worker   # Start worker in dev mode
+npm test -w @mediadigest/worker            # Run worker tests
+
+# Frontend:
+npm run dev -w @mediadigest/frontend       # Start Vite dev server
+npm run build -w @mediadigest/frontend     # Production build
+npm run lint -w @mediadigest/frontend      # Lint frontend
 
 # Docker:
-docker-compose up          # Run full stack (PostgreSQL + Redis + API + Worker)
+docker-compose up              # Run full stack (DB + Redis + API + Worker + Frontend)
 docker-compose up -d db redis  # Start only PostgreSQL + Redis
 ```
 
@@ -254,7 +328,8 @@ docker-compose up -d db redis  # Start only PostgreSQL + Redis
 - **Keep it simple**: Don't over-engineer. MVP first, enhancements later.
 - **Local-first is intentional**: Don't suggest cloud services for storage/processing.
 - **Provider pattern is intentional**: New AI providers should implement existing interfaces.
-- **Monorepo layout**: Three packages — `api` (REST + queue producer), `worker` (processing pipeline), `shared` (Prisma, Storage, Queue, Config, Models).
+- **Monorepo layout**: Four packages — `api` (REST + queue producer), `worker` (processing pipeline), `shared` (Prisma, Storage, Queue, Config, Models), `frontend` (React SPA).
+- **Frontend types are independent**: Don't import from `@mediadigest/shared` in frontend code — it would pull in Prisma and NestJS.
 
 When suggesting changes:
 - Respect the existing module structure

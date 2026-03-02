@@ -2,10 +2,11 @@
 
 ![CI](https://github.com/ScheckGuillermo/media-digest/actions/workflows/ci.yml/badge.svg)
 
-Local media transcription and summarization pipeline. Upload audio/video files, transcribe with Whisper, and summarize with Claude — all running locally via Docker.
+Local media transcription and summarization tool. Upload audio/video files via a drag & drop web UI, transcribe with Whisper, and summarize with Claude — all running locally via Docker.
 
 ## Features
 
+- **Web UI**: Drag & drop upload, real-time processing status, transcription reader with timestamps, summary view with key points and action items
 - **End-to-end pipeline**: Upload → Transcribe → Summarize, triggered automatically on upload
 - **Whisper transcription**: Supports `whisper-1` and `gpt-4o-transcribe` models with language detection and timestamped segments. Large files are automatically chunked via ffmpeg.
 - **Claude summarization**: Structured output via tool-use with key points and action items
@@ -21,6 +22,7 @@ Local media transcription and summarization pipeline. Upload audio/video files, 
 | Layer | Technology |
 |-------|------------|
 | Framework | NestJS 10 |
+| Frontend | React 19 + Vite + Tailwind CSS v4 |
 | Language | TypeScript (strict) |
 | Database | PostgreSQL 16 |
 | ORM | Prisma |
@@ -31,7 +33,7 @@ Local media transcription and summarization pipeline. Upload audio/video files, 
 ## Setup
 
 ```bash
-# Start the full stack (PostgreSQL + Redis + API + Worker)
+# Start the full stack (PostgreSQL + Redis + API + Worker + Frontend)
 docker-compose up
 
 # Or run locally for development
@@ -39,8 +41,9 @@ cp api/.env.example api/.env    # add your API keys
 docker-compose up -d db redis   # start PostgreSQL + Redis
 npm install                     # installs all workspace dependencies
 cd api && npx prisma migrate dev && cd ..
-npm run dev                     # starts the API in watch mode
-npm run dev -w worker           # starts the worker in another terminal
+npm run dev:api                 # starts the API in watch mode
+npm run dev:worker              # starts the worker in another terminal
+npm run dev:frontend            # starts the frontend dev server (port 5173)
 ```
 
 ## Project Structure
@@ -56,9 +59,9 @@ mediadigest/
 │   └── Dockerfile
 ├── worker/               # BullMQ worker (transcription + summarization processors)
 ├── shared/               # Shared modules (Prisma, Storage, Queue, Config)
-├── frontend/             # React web UI (coming soon)
+├── frontend/             # React SPA (Vite + Tailwind v4 + TanStack Query)
 ├── package.json          # Workspaces root
-└── docker-compose.yml    # PostgreSQL + Redis + API + Worker
+└── docker-compose.yml    # PostgreSQL + Redis + API + Worker + Frontend
 ```
 
 ## API Endpoints
@@ -95,11 +98,13 @@ Configure in `api/.env` (see `api/.env.example` for template).
 
 ```bash
 # From repository root:
-npm run dev              # Start API in watch mode
-npm run dev -w worker    # Start worker in watch mode
-npm run build            # Build all packages
-npm run lint             # Lint API
-npm test                 # Run all tests (shared + api + worker)
+npm run dev:api          # Start API in watch mode
+npm run dev:worker       # Start worker in watch mode
+npm run dev:frontend     # Start frontend dev server (port 5173, proxies /api → :3000)
+npm run build            # Build backend packages
+npm run build:frontend   # Build frontend
+npm run lint             # Lint all packages (shared + api + worker + frontend)
+npm test                 # Run all backend tests (shared + api + worker)
 
 # From api/ directory:
 npm run test:cov         # Tests with coverage
@@ -111,7 +116,6 @@ Queue monitoring UI available at `http://localhost:3000/api/queues` (Bull Board)
 
 ## Future Plans
 
-- Web UI (drag & drop interface)
 - Content-type aware summarization (meeting, lecture, podcast)
 - Additional transcription/summarization providers
 
