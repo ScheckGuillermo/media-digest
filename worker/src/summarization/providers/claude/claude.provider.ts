@@ -25,8 +25,10 @@ export class ClaudeProvider implements SummarizationProvider {
   ): Promise<SummarizationResult> {
     const systemPrompt = buildSystemPrompt(options?.maxLength);
 
+    const effectiveModel = options?.model ?? this.claudeConfig.model;
+
     const response = await this.client.messages.create({
-      model: this.claudeConfig.model,
+      model: effectiveModel,
       max_tokens: this.claudeConfig.maxTokens,
       system: systemPrompt,
       tools: [SUMMARY_TOOL],

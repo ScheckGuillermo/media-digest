@@ -103,6 +103,7 @@ describe('TranscriptionProcessor', () => {
       expect(transcription.transcribe).toHaveBeenCalledWith(
         Buffer.from('audio data'),
         smallMedia.mimeType,
+        undefined,
       );
 
       const expectedData = {
@@ -134,6 +135,26 @@ describe('TranscriptionProcessor', () => {
 
       expect(chunker.split).not.toHaveBeenCalled();
       expect(storage.getFilePath).not.toHaveBeenCalled();
+    });
+
+    it('should pass transcriptionModel from media to provider', async () => {
+      const mediaWithModel = buildMediaFixture({
+        transcriptionModel: 'gpt-4o-transcribe',
+      });
+      prisma.media.findUnique.mockResolvedValue(mediaWithModel);
+      storage.download.mockResolvedValue(Buffer.from('audio data'));
+      transcription.transcribe.mockResolvedValue(transcriptionResult);
+
+      await processor.process(createMockJob({ mediaId }));
+
+      expect(transcription.maxFileSize).toHaveBeenCalledWith(
+        'gpt-4o-transcribe',
+      );
+      expect(transcription.transcribe).toHaveBeenCalledWith(
+        Buffer.from('audio data'),
+        mediaWithModel.mimeType,
+        'gpt-4o-transcribe',
+      );
     });
 
     it('should throw when media not found', async () => {
@@ -204,10 +225,12 @@ describe('TranscriptionProcessor', () => {
       expect(transcription.transcribe).toHaveBeenCalledWith(
         Buffer.from('chunk-0'),
         'audio/ogg',
+        undefined,
       );
       expect(transcription.transcribe).toHaveBeenCalledWith(
         Buffer.from('chunk-1'),
         'audio/ogg',
+        undefined,
       );
 
       // Merged result

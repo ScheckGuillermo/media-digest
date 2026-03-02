@@ -62,7 +62,7 @@ mediadigest/
 │   │   └── summarization/   # SummarizationProcessor + ClaudeProvider
 │   ├── package.json
 │   └── tsconfig.json
-├── shared/                  # Shared modules (Prisma, Storage, Queue, Config)
+├── shared/                  # Shared modules (Prisma, Storage, Queue, Config, Models)
 ├── frontend/                # React web UI (placeholder)
 ├── package.json             # npm workspaces root
 ├── docker-compose.yml       # PostgreSQL + Redis + API + Worker
@@ -101,14 +101,15 @@ TranscriptionProcessor — transcription queue (3 attempts, exponential backoff)
   ├─ prisma.media.findUnique(mediaId)
   ├─ storage.download(storagePath) → Buffer
   ├─ status → TRANSCRIBING
-  ├─ provider.transcribe(buffer, mimeType)
+  ├─ model = media.transcriptionModel ?? env default
+  ├─ provider.transcribe(buffer, mimeType, model?)
   ├─ prisma.transcription.upsert(...)
   └─ summarizationQueue.add('summarize', { mediaId })
 
 SummarizationProcessor — summarization queue (3 attempts, exponential backoff):
   ├─ prisma.media.findUnique(mediaId, include: transcription)
   ├─ status → SUMMARIZING
-  ├─ provider.summarize(text, options)
+  ├─ provider.summarize(text, { ...options, model: media.summarizationModel })
   ├─ prisma.summary.upsert(...)
   └─ status → COMPLETED
 
@@ -120,7 +121,7 @@ BaseProcessor — onFailed (all retries exhausted):
 
 Three core models with relationships:
 
-- **Media**: Tracks uploaded files, processing status, storage paths, error handling
+- **Media**: Tracks uploaded files, processing status, storage paths, model selection (optional per-request overrides), error handling
 - **Transcription**: Text output, language detection, duration, segments (for timestamps)
 - **Summary**: Generated summary, type (general/meeting/lecture/podcast), action items, key points, prompt version
 
@@ -134,7 +135,7 @@ All endpoints prefixed with `/api`:
 
 | Method | Path | Description |
 |--------|------|-------------|
-| POST | /api/media | Upload a media file (multipart) |
+| POST | /api/media | Upload a media file (multipart, optional: transcriptionModel, summarizationModel) |
 | GET | /api/media | List media (query: skip, take, status) |
 | GET | /api/media/:id | Get media detail with transcription and summary |
 | DELETE | /api/media/:id | Delete media, file, and associated data |
@@ -172,8 +173,8 @@ All endpoints prefixed with `/api`:
 | STORAGE_PATH | No | ./uploads | Local file storage directory |
 | MAX_FILE_SIZE | No | 104857600 | Max upload size in bytes (100 MB) |
 | ALLOWED_MIME_TYPES | No | audio/mpeg,audio/wav,audio/ogg,audio/mp4,video/mp4,video/webm | Comma-separated allowed MIME types |
-| OPENAI_TRANSCRIPTION_MODEL | No | whisper-1 | `whisper-1` or `gpt-4o-transcribe` |
-| ANTHROPIC_MODEL | No | claude-haiku-4-5-20251001 | Claude model for summarization |
+| OPENAI_TRANSCRIPTION_MODEL | No | whisper-1 | Default transcription model (`whisper-1` or `gpt-4o-transcribe`), overridable per request |
+| ANTHROPIC_MODEL | No | claude-haiku-4-5-20251001 | Default Claude model for summarization, overridable per request |
 | REDIS_HOST | No | localhost | Redis host for BullMQ |
 | REDIS_PORT | No | 6379 | Redis port for BullMQ |
 
@@ -193,14 +194,14 @@ All required variables are validated at startup via `class-validator`. Missing o
 - Health check with DB connectivity, uptime, and version
 - Bull Board UI at `/api/queues` showing transcription and summarization queues
 - Startup config validation
+- Large file support (chunked processing via ffmpeg to handle files exceeding provider limits)
+- Runtime model selection (per-request transcription/summarization model overrides via form fields, validated with `@IsIn()`, env vars as fallback defaults)
 - 23 test suites across api, worker, and shared packages
 - Shared testing utilities in `shared/src/testing/` (mock factories, fixtures, env helpers)
 
 ### What's NOT implemented yet
 
-- Large file support (chunked processing via ffmpeg to handle files exceeding provider limits)
 - Web UI
-- Runtime model selection
 - Content-type aware summarization (mechanism exists, hardcoded to `lecture`)
 
 ## Working on This Project
@@ -253,7 +254,7 @@ docker-compose up -d db redis  # Start only PostgreSQL + Redis
 - **Keep it simple**: Don't over-engineer. MVP first, enhancements later.
 - **Local-first is intentional**: Don't suggest cloud services for storage/processing.
 - **Provider pattern is intentional**: New AI providers should implement existing interfaces.
-- **Monorepo layout**: Three packages — `api` (REST + queue producer), `worker` (processing pipeline), `shared` (Prisma, Storage, Queue, Config).
+- **Monorepo layout**: Three packages — `api` (REST + queue producer), `worker` (processing pipeline), `shared` (Prisma, Storage, Queue, Config, Models).
 
 When suggesting changes:
 - Respect the existing module structure

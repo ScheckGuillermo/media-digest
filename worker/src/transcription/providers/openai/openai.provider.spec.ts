@@ -155,6 +155,36 @@ describe('OpenAiProvider', () => {
       ).rejects.toThrow('Unsupported transcription model: unknown-model');
     });
 
+    it('should use explicit model override instead of config default', async () => {
+      mockCreate.mockResolvedValue({ text: 'test' });
+
+      await provider.transcribe(validBuffer, validMimeType, 'gpt-4o-transcribe');
+
+      expect(mockCreate).toHaveBeenCalledWith(
+        expect.objectContaining({ model: 'gpt-4o-transcribe', response_format: 'json' }),
+      );
+    });
+
+    it('should use config default when model is undefined', async () => {
+      mockCreate.mockResolvedValue({
+        text: 'test',
+        language: 'en',
+        duration: 1,
+      });
+
+      await provider.transcribe(validBuffer, validMimeType, undefined);
+
+      expect(mockCreate).toHaveBeenCalledWith(
+        expect.objectContaining({ model: 'whisper-1' }),
+      );
+    });
+
+    it('should throw for invalid runtime model override', async () => {
+      await expect(
+        provider.transcribe(validBuffer, validMimeType, 'invalid-model'),
+      ).rejects.toThrow('Unsupported transcription model: invalid-model');
+    });
+
     it('should throw when file exceeds upload limit', async () => {
       const largeBuffer = Buffer.alloc(25 * 1024 * 1024 + 1);
 
@@ -252,6 +282,16 @@ describe('OpenAiProvider', () => {
   describe('maxFileSize', () => {
     it('should return the model maxUploadBytes', () => {
       expect(provider.maxFileSize()).toBe(25 * 1024 * 1024);
+    });
+
+    it('should return maxUploadBytes for explicit model override', () => {
+      expect(provider.maxFileSize('gpt-4o-transcribe')).toBe(25 * 1024 * 1024);
+    });
+
+    it('should throw for invalid model override', () => {
+      expect(() => provider.maxFileSize('invalid-model')).toThrow(
+        'Unsupported transcription model: invalid-model',
+      );
     });
   });
 });

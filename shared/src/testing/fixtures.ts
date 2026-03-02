@@ -11,6 +11,8 @@ export function buildMediaFixture(overrides: Partial<Media> = {}): Media {
     size: 1024,
     status: MediaStatus.PENDING,
     storagePath: 'uploads/abc123-test.mp3',
+    transcriptionModel: null,
+    summarizationModel: null,
     errorMessage: null,
     metadata: null,
     retryCount: 0,

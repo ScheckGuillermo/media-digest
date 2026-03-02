@@ -4,7 +4,12 @@ import {
   TranscriptionProvider,
   TranscriptionResult,
 } from '../transcription-provider.interface';
-import { MIME_TO_EXTENSION, OPENAI_CLIENT } from './utils';
+import {
+  MIME_TO_EXTENSION,
+  OPENAI_CLIENT,
+  TRANSCRIPTION_MODELS,
+  TranscriptionModelCapabilities,
+} from './utils';
 import { OpenAiConfig } from './openai.config';
 
 @Injectable()
@@ -17,6 +22,7 @@ export class OpenAiProvider implements TranscriptionProvider {
   async transcribe(
     audioBuffer: Buffer,
     mimeType: string,
+    model?: string,
   ): Promise<TranscriptionResult> {
     if (!this.supportedFormats().includes(mimeType)) {
       throw new Error(
@@ -24,20 +30,22 @@ export class OpenAiProvider implements TranscriptionProvider {
       );
     }
 
-    const { maxUploadBytes } = this.openAiConfig.modelCapabilities;
-    if (audioBuffer.length > maxUploadBytes) {
+    const { effectiveModel, capabilities } =
+      this.resolveModelAndCapabilities(model);
+
+    if (audioBuffer.length > capabilities.maxUploadBytes) {
       throw new Error(
-        `File size ${audioBuffer.length} bytes exceeds the upload limit of ${maxUploadBytes} bytes`,
+        `File size ${audioBuffer.length} bytes exceeds the upload limit of ${capabilities.maxUploadBytes} bytes`,
       );
     }
 
     const extension = MIME_TO_EXTENSION[mimeType];
     const file = await toFile(audioBuffer, `audio.${extension}`);
 
-    if (this.openAiConfig.modelCapabilities.responseFormat === 'verbose_json') {
+    if (capabilities.responseFormat === 'verbose_json') {
       const response = await this.client.audio.transcriptions.create({
         file,
-        model: this.openAiConfig.model,
+        model: effectiveModel,
         response_format: 'verbose_json',
       });
 
@@ -57,7 +65,7 @@ export class OpenAiProvider implements TranscriptionProvider {
     // json format — only text available
     const response = await this.client.audio.transcriptions.create({
       file,
-      model: this.openAiConfig.model,
+      model: effectiveModel,
       response_format: 'json',
     });
 
@@ -68,7 +76,21 @@ export class OpenAiProvider implements TranscriptionProvider {
     return ['audio/mpeg', 'audio/wav', 'audio/ogg', 'audio/mp4', 'video/mp4', 'video/webm'];
   }
 
-  maxFileSize(): number {
-    return this.openAiConfig.modelCapabilities.maxUploadBytes;
+  maxFileSize(model?: string): number {
+    return this.resolveModelAndCapabilities(model).capabilities.maxUploadBytes;
+  }
+
+  private resolveModelAndCapabilities(model?: string): {
+    effectiveModel: string;
+    capabilities: TranscriptionModelCapabilities;
+  } {
+    const effectiveModel = model ?? this.openAiConfig.model;
+    const capabilities = TRANSCRIPTION_MODELS[effectiveModel];
+    if (!capabilities) {
+      throw new Error(
+        `Unsupported transcription model: ${effectiveModel}. Supported: ${Object.keys(TRANSCRIPTION_MODELS).join(', ')}`,
+      );
+    }
+    return { effectiveModel, capabilities };
   }
 }

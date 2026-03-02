@@ -11,7 +11,7 @@ export function createMockMulterFile(
     destination: '',
     filename: '',
     path: '',
-    stream: undefined as any,
+    stream: undefined as unknown as Express.Multer.File['stream'],
     ...overrides,
   } as Express.Multer.File;
 }
