@@ -24,5 +24,6 @@ import { StorageModule } from '@mediadigest/shared';
   ],
   controllers: [MediaController],
   providers: [MediaService, FileValidationPipe],
+  exports: [MediaService],
 })
 export class MediaModule {}

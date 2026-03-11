@@ -14,6 +14,7 @@ import { ProcessingModule } from './processing/processing.module';
 import { MediaModule } from './media/media.module';
 import { HealthModule } from './health/health.module';
 import { QueueBoardModule } from './queue/queue-board.module';
+import { ExportModule } from './export/export.module';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { QueueBoardModule } from './queue/queue-board.module';
     HealthModule,
     QueueModule,
     QueueBoardModule,
+    ExportModule,
   ],
 })
 export class AppModule {}
