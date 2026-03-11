@@ -21,5 +21,6 @@ module.exports = {
       'warn',
       { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
     ],
+    'no-control-regex': 'off',
   },
 };

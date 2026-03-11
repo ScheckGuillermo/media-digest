@@ -48,6 +48,13 @@ export default function TranscriptionPage() {
   return (
     <div className="animate-fade-in">
       <PageHeader title={media.originalName} subtitle="Transcription">
+        <a
+          href={`/api/media/${media.id}/transcription/export?format=md`}
+          download
+          className="rounded-md bg-surface-700 px-3 py-1.5 text-xs font-medium text-surface-200 transition-colors hover:bg-surface-600"
+        >
+          Download .md
+        </a>
         {media.summary && (
           <Link
             to={`/media/${media.id}/summary`}
